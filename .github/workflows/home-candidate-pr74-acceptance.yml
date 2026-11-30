@@ -160,10 +160,10 @@ jobs:
             $releaseDir = Join-Path $temp 'portable-release'
             $releaseOk = Invoke-PrivateStage 'portable-build' { pwsh -NoProfile -File scripts/Build-TauriRelease.ps1 -OutputDir $releaseDir -VerifySidecar }
             if ($releaseOk) {
+              $extracted = Join-Path $temp 'extracted portable'
               $extractedOk = Invoke-PrivateStage 'portable-extract-verify' {
                 $zips = @(Get-ChildItem -LiteralPath $releaseDir -Filter 'HomeLive-Desktop-win-x64-portable-*.zip' -File)
                 if ($zips.Count -ne 1) { throw 'Expected exactly one portable ZIP' }
-                $extracted = Join-Path $temp 'extracted portable'
                 Expand-Archive -LiteralPath $zips[0].FullName -DestinationPath $extracted
                 $manifest = Get-Content -Raw -LiteralPath (Join-Path $extracted 'RELEASE-MANIFEST.json') | ConvertFrom-Json
                 $revision = (git rev-parse --short HEAD).Trim()
