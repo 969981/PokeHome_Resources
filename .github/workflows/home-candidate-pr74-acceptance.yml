@@ -10,7 +10,7 @@ concurrency:
   group: home-candidate-pr74-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 53ce7c1ace5eb07786195d2c0a2d3e30b6a8b367
+  TARGET_SHA: 7cec1390fe53a2236f3975b6faeb77428796d02e
 jobs:
   verify:
     if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
@@ -160,7 +160,7 @@ jobs:
             $releaseDir = Join-Path $temp 'portable-release'
             $releaseOk = Invoke-PrivateStage 'portable-build' { pwsh -NoProfile -File scripts/Build-TauriRelease.ps1 -OutputDir $releaseDir -VerifySidecar }
             if ($releaseOk) {
-              $null = Invoke-PrivateStage 'portable-extract-verify' {
+              $extractedOk = Invoke-PrivateStage 'portable-extract-verify' {
                 $zips = @(Get-ChildItem -LiteralPath $releaseDir -Filter 'HomeLive-Desktop-win-x64-portable-*.zip' -File)
                 if ($zips.Count -ne 1) { throw 'Expected exactly one portable ZIP' }
                 $extracted = Join-Path $temp 'extracted portable'
@@ -189,6 +189,15 @@ jobs:
                 } finally {
                   Remove-Item Env:HOMELIVE_TEST_HOST_EXE -ErrorAction SilentlyContinue
                   Pop-Location
+                }
+              }
+              if ($extractedOk) {
+                $browserDir = Join-Path $temp 'browser'
+                $desktopSmoke = Join-Path $browserDir 'portable-desktop-smoke.mjs'
+                $null = Invoke-PrivateStage 'portable-desktop' {
+                  Copy-Item -LiteralPath 'tauri2-app/frontend/tests/browser/portable-desktop-smoke.mjs' -Destination $desktopSmoke -Force
+                  $manifest = Get-Content -Raw -LiteralPath (Join-Path $extracted 'RELEASE-MANIFEST.json') | ConvertFrom-Json
+                  node.exe $desktopSmoke (Join-Path $extracted 'homelive-desktop.exe') (Join-Path $temp 'desktop isolated data') $manifest.protocolVersion
                 }
               }
             }
