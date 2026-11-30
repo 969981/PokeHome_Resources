@@ -10,7 +10,7 @@ concurrency:
   group: home-candidate-pr74-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 8f4034ea7c50c5f030487b1c213829277da413db
+  TARGET_SHA: 76536c3c14ae943a83d84adb62aff4060703fcba
 jobs:
   verify:
     if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
@@ -129,6 +129,25 @@ jobs:
             [System.IO.File]::WriteAllText((Join-Path $PWD 'tauri.conf.json'), $originalConfig)
             Pop-Location
           }
+          $publishDir = Join-Path $temp 'host-publish'
+          $published = Invoke-PrivateStage 'sidecar-publish' { dotnet publish HomeLive.Host/HomeLive.Host.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o $publishDir }
+          if ($published) {
+            $hostExe = Join-Path $publishDir 'homelive-host.exe'
+            if (-not (Test-Path -LiteralPath $hostExe -PathType Leaf)) { $script:failed = $true; 'sidecar-exe FAIL (missing)' >> $env:GITHUB_STEP_SUMMARY }
+            else {
+              Push-Location tauri2-app/src-tauri
+              try {
+                New-Item -ItemType Directory -Force binaries | Out-Null
+                Copy-Item -LiteralPath $hostExe -Destination 'binaries/homelive-host-x86_64-pc-windows-msvc.exe' -Force
+                $env:HOMELIVE_TEST_HOST_EXE = $hostExe
+                $env:HOMELIVE_TEST_HOST_DLL = (Resolve-Path '../../HomeLive.Host/bin/Release/net10.0/homelive-host.dll').Path
+                $null = Invoke-PrivateStage 'rust-real-sidecar' { cargo test --locked --test sidecar_integration }
+              } finally {
+                Remove-Item Env:HOMELIVE_TEST_HOST_EXE, Env:HOMELIVE_TEST_HOST_DLL -ErrorAction SilentlyContinue
+                Pop-Location
+              }
+            }
+          }
           if ($script:failed) { exit 1 }
       - name: Validate launcher PowerShell syntax
         if: always()
@@ -138,7 +157,9 @@ jobs:
           $tokens = $null; $errors = $null
           $null = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/Start-TauriDev.ps1'), [ref]$tokens, [ref]$errors)
           if ($errors.Count) { throw 'Launcher PowerShell parser failed (private diagnostics suppressed)' }
-          'launcher-syntax PASS' >> $env:GITHUB_STEP_SUMMARY
+          $null = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/Build-TauriRelease.ps1'), [ref]$tokens, [ref]$errors)
+          if ($errors.Count) { throw 'Release PowerShell parser failed (private diagnostics suppressed)' }
+          'launcher-and-release-syntax PASS' >> $env:GITHUB_STEP_SUMMARY
       - name: Preserve bounded diagnostics in private repository
         if: always() && !cancelled()
         working-directory: target
