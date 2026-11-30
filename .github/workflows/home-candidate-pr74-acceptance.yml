@@ -10,7 +10,7 @@ concurrency:
   group: home-candidate-pr74-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: d4d9f526f30a6918d3c8bcbe9e438645a247661e
+  TARGET_SHA: 1760f10dc1f1873eba1d92e25abb0586019d4bf0
 jobs:
   verify:
     if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
@@ -107,10 +107,19 @@ jobs:
             Pop-Location
           }
           Push-Location tauri2-app/src-tauri
+          $originalConfig = Get-Content -Raw 'tauri.conf.json'
           try {
+            # Compile-only CI: no external Host executable is bundled or launched.
+            # A real sidecar and portable packaging are a separate release gate.
+            $config = $originalConfig | ConvertFrom-Json
+            $config.bundle.externalBin = @()
+            $config | ConvertTo-Json -Depth 30 | Set-Content 'tauri.conf.json' -Encoding utf8NoBOM
             $null = Invoke-PrivateStage 'rust-check' { cargo check --locked --all-targets }
             $null = Invoke-PrivateStage 'rust-directory-tests' { cargo test --locked directory_tests }
-          } finally { Pop-Location }
+          } finally {
+            [System.IO.File]::WriteAllText((Join-Path $PWD 'tauri.conf.json'), $originalConfig)
+            Pop-Location
+          }
           if ($script:failed) { exit 1 }
       - name: Validate launcher PowerShell syntax
         if: always()
