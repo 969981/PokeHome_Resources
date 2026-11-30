@@ -10,7 +10,7 @@ concurrency:
   group: home-candidate-pr74-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: f15aa24e6790c549c80d9b9fd55d7dc0363959ae
+  TARGET_SHA: eee418854ce3375948374dee33b0cf4390130b6c
 jobs:
   verify:
     if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
