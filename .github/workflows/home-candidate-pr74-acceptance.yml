@@ -10,7 +10,7 @@ concurrency:
   group: home-candidate-pr74-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 76536c3c14ae943a83d84adb62aff4060703fcba
+  TARGET_SHA: 53ce7c1ace5eb07786195d2c0a2d3e30b6a8b367
 jobs:
   verify:
     if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
@@ -145,6 +145,51 @@ jobs:
               } finally {
                 Remove-Item Env:HOMELIVE_TEST_HOST_EXE, Env:HOMELIVE_TEST_HOST_DLL -ErrorAction SilentlyContinue
                 Pop-Location
+              }
+            }
+          }
+          # Verify the actual private release ZIP, not only the staged Host.
+          $uvReady = Invoke-PrivateStage 'portable-uv' {
+            if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
+              python -m pip install uv==0.9.7
+              if ($LASTEXITCODE -ne 0) { throw 'uv install failed' }
+            }
+            uv --version
+          }
+          if ($uvReady) {
+            $releaseDir = Join-Path $temp 'portable-release'
+            $releaseOk = Invoke-PrivateStage 'portable-build' { pwsh -NoProfile -File scripts/Build-TauriRelease.ps1 -OutputDir $releaseDir -VerifySidecar }
+            if ($releaseOk) {
+              $null = Invoke-PrivateStage 'portable-extract-verify' {
+                $zips = @(Get-ChildItem -LiteralPath $releaseDir -Filter 'HomeLive-Desktop-win-x64-portable-*.zip' -File)
+                if ($zips.Count -ne 1) { throw 'Expected exactly one portable ZIP' }
+                $extracted = Join-Path $temp 'extracted portable'
+                Expand-Archive -LiteralPath $zips[0].FullName -DestinationPath $extracted
+                $manifest = Get-Content -Raw -LiteralPath (Join-Path $extracted 'RELEASE-MANIFEST.json') | ConvertFrom-Json
+                $revision = (git rev-parse --short HEAD).Trim()
+                $source = Get-Content -Raw -LiteralPath 'HomeLive.Host.Contracts/RpcProtocol.cs'
+                $protocol = [regex]::Match($source, 'public\s+const\s+string\s+ProtocolVersion\s*=\s*"([^"]+)"')
+                if (-not $protocol.Success -or $manifest.protocolVersion -ne $protocol.Groups[1].Value -or $manifest.gitCommit -ne $revision -or $manifest.runtimeIdentifier -ne 'win-x64') { throw 'Release metadata mismatch' }
+                foreach ($name in @('homelive-desktop.exe','homelive-host.exe')) {
+                  $entry = @($manifest.files | Where-Object { $_.name -eq $name })
+                  if ($entry.Count -ne 1) { throw "Missing/duplicate manifest entry: $name" }
+                  $file = Join-Path $extracted $name
+                  if ((Get-Item -LiteralPath $file).Length -ne $entry[0].bytes -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entry[0].sha256) { throw "Portable hash/length mismatch: $name" }
+                  Write-Output "Verified $name length and SHA256"
+                }
+                $imageDir = Join-Path $extracted 'home41-images'
+                if ($manifest.imageRuntime.profile -ne 'icons' -or (Get-FileHash -LiteralPath (Join-Path $imageDir 'runtime-manifest.json') -Algorithm SHA256).Hash -ne $manifest.imageRuntime.sha256) { throw 'Portable resource manifest mismatch' }
+                uv run scripts/home41_runtime_pack.py --out $imageDir --verify
+                if ($LASTEXITCODE -ne 0) { throw 'Extracted image pack failed verification' }
+                Push-Location tauri2-app/src-tauri
+                try {
+                  $env:HOMELIVE_TEST_HOST_EXE = Join-Path $extracted 'homelive-host.exe'
+                  cargo test --locked --test sidecar_integration published_single_file_host_exe_runs_standalone_without_dotnet_b13
+                  if ($LASTEXITCODE -ne 0) { throw 'Extracted Host EXE RPC test failed' }
+                } finally {
+                  Remove-Item Env:HOMELIVE_TEST_HOST_EXE -ErrorAction SilentlyContinue
+                  Pop-Location
+                }
               }
             }
           }
