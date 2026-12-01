@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 9f8f1c44e01c38f2a5093a6089767e454ca7bd5d
+  TARGET_SHA: 96f1e692164b609db418871139fefa729f51aabe
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -34,11 +34,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: 969981/HOME-Live-Plugin-CHS
-          ref: d6fa17131b99c193b408beaaf755b2c7c2c0353a
+          ref: 7cbd9f0460b69572696f6ac3ec931e1da4675ce4
           token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
           persist-credentials: false
           path: inventory-baseline
-          sparse-checkout: docs/devlog/ci/runtime-definitions-46608017023-1/upgrade-upgrade_checklist.json
+          sparse-checkout: docs/devlog/ci/runtime-definitions-46614349393-1/upgrade-upgrade_checklist.json
           sparse-checkout-cone-mode: false
       - uses: actions/setup-dotnet@v4
         with:
@@ -79,7 +79,7 @@ jobs:
           Invoke-PrivateStage 'audit-self-test' { python scripts/runtime/audit_runtime_definitions.py --self-test }
           Invoke-PrivateStage 'runtime-address-audit' { python scripts/runtime/audit_runtime_definitions.py --check --output $audit }
           Invoke-PrivateStage 'upgrade-inventory-self-test' { python scripts/runtime/build_upgrade_inventory.py --self-test }
-          $baseline = Join-Path $env:GITHUB_WORKSPACE 'inventory-baseline/docs/devlog/ci/runtime-definitions-46608017023-1/upgrade-upgrade_checklist.json'
+          $baseline = Join-Path $env:GITHUB_WORKSPACE 'inventory-baseline/docs/devlog/ci/runtime-definitions-46614349393-1/upgrade-upgrade_checklist.json'
           Invoke-PrivateStage 'upgrade-evidence-inventory' { python scripts/runtime/build_upgrade_inventory.py --check --output $audit --baseline $baseline }
           if (Test-Path (Join-Path $audit 'summary.json')) {
             $summary = Get-Content -Raw (Join-Path $audit 'summary.json') | ConvertFrom-Json
