@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: aa0afd2ce8f10667f08dbf3e7a7d1576c5d3df7a
+  TARGET_SHA: 7fd1fca86d56c4f5a3e5d0f39e50910b3d4a6d37
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -81,6 +81,7 @@ jobs:
           Invoke-PrivateStage 'upgrade-inventory-self-test' { python scripts/runtime/build_upgrade_inventory.py --self-test }
           $baseline = Join-Path $env:GITHUB_WORKSPACE 'inventory-baseline/docs/devlog/ci/runtime-definitions-46614349393-1/upgrade-upgrade_checklist.json'
           Invoke-PrivateStage 'upgrade-evidence-inventory' { python scripts/runtime/build_upgrade_inventory.py --check --output $audit --baseline $baseline }
+          Invoke-PrivateStage 'elf-fingerprint-self-test' { python scripts/runtime/elf_function_fingerprints.py --self-test }
           Invoke-PrivateStage 'upgrade-assistant-self-test' { python scripts/runtime/upgrade_evidence_assistant.py --self-test }
           Invoke-PrivateStage 'upgrade-assistant-baseline' { python scripts/runtime/upgrade_evidence_assistant.py --output $audit }
           if (Test-Path (Join-Path $audit 'summary.json')) {
