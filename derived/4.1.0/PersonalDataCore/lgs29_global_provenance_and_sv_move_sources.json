@@ -1,0 +1,169 @@
+{
+  "version": "4.1.0",
+  "scope": "LGS29 direct binary reads from GitHub and JS comparisons, not native generation code or runtime",
+  "source_blobs": {
+    "global": "623aeda088291a66db281ff81ad69fe9c24a545f",
+    "beluga": "1fe6d181a26fe556661616ea988ca211a05a87a3",
+    "orion": "2832cfd5fe0e89f32aecad19f08dcccee7eb39f8",
+    "hayabusa": "0f6c12fdeb26f61f480cc4a55e65b2896459f147",
+    "delphis": "cff07a79afc90b37562fecf22f51727dbbac01a0",
+    "titan": "d5d5d687345eef85466b7d7ee2d48674cbcf5a10",
+    "ikkaku": "655d740f085eb576a56747bfc5e00dccadad5dae"
+  },
+  "sv": {
+    "reference_blobs": {
+      "personal": "a44a6621a093e0e82944a7cc0c08f1408bc7a6dd",
+      "egg": "61945fdf4091a3cb5b1047963ed7899d7e9bb2ef",
+      "reminder": "09a926b2e5e6c3408a200bd704399ae03a2b7e7b",
+      "layout": "501623976e8176c3a6df7b17f32bb0ff690645a3"
+    },
+    "records": 979,
+    "level102": {
+      "native": 316,
+      "reference": 316,
+      "missing": 0,
+      "extra": 0,
+      "exact_records": 979,
+      "semantic": "ReminderMove reference equivalence"
+    },
+    "level101": {
+      "native": 40590,
+      "comparisons": {
+        "tm": {
+          "reference": 43538,
+          "matched": 37577,
+          "missing": 5961,
+          "extra": 3013,
+          "exact": 9
+        },
+        "directEgg": {
+          "reference": 1718,
+          "matched": 1718,
+          "missing": 0,
+          "extra": 38872,
+          "exact": 5
+        },
+        "sharedEgg": {
+          "reference": 3981,
+          "matched": 3889,
+          "missing": 92,
+          "extra": 36701,
+          "exact": 5
+        },
+        "tmSharedEgg": {
+          "reference": 46626,
+          "matched": 40590,
+          "missing": 6036,
+          "extra": 0,
+          "exact": 13
+        },
+        "tmSharedEggReminder": {
+          "reference": 46843,
+          "matched": 40590,
+          "missing": 6253,
+          "extra": 0,
+          "exact": 13
+        }
+      },
+      "semantic": "subset of union TM and shared egg moves; exact classification and differences not established"
+    }
+  },
+  "global": {
+    "records": 1479,
+    "field2_nonzero": 1478,
+    "default_key": "0:0",
+    "selection": {
+      "order": [
+        7,
+        5,
+        2,
+        4,
+        3,
+        1
+      ],
+      "rule": "first same species/form row with native field2 nonzero",
+      "groups": [
+        {
+          "mode": 7,
+          "name": "ikkaku",
+          "records": 594,
+          "child_pairs": 22868
+        },
+        {
+          "mode": 5,
+          "name": "titan",
+          "records": 623,
+          "child_pairs": 36426
+        },
+        {
+          "mode": 2,
+          "name": "orion",
+          "records": 181,
+          "child_pairs": 10829
+        },
+        {
+          "mode": 4,
+          "name": "delphis",
+          "records": 68,
+          "child_pairs": 1761
+        },
+        {
+          "mode": 3,
+          "name": "hayabusa",
+          "records": 6,
+          "child_pairs": 171
+        },
+        {
+          "mode": 1,
+          "name": "beluga",
+          "records": 6,
+          "child_pairs": 195
+        }
+      ],
+      "raw_18_field_record_exact": 1478,
+      "scalar_matches": 26604,
+      "level_move_set_exact": 1478,
+      "level_move_sequence_exact": 1478,
+      "child_pairs": 72250,
+      "source_pairs": 72250,
+      "qualification": "18 common decoded scalar fields 3..20 and ordered level/move pairs only; excludes physical presence, Plus/mastery and extended dex fields. Empirical sufficient priority, not proven unique or native."
+    },
+    "remaining_after_za_sv": {
+      "records": 262,
+      "match_combinations": {
+        "none": 1,
+        "orion": 181,
+        "delphis": 40,
+        "beluga": 6,
+        "hayabusa": 6,
+        "hayabusa+delphis": 28
+      }
+    },
+    "union_test": {
+      "records": 1478,
+      "global_unique_move_pairs": 70975,
+      "union_unique_move_pairs": 104869,
+      "missing_from_global": 33894,
+      "extra_global": 0,
+      "exact_sets": 211,
+      "ordinary_global": 20399,
+      "ordinary_union": 38450,
+      "ordinary_missing": 18051,
+      "ordinary_extra": 0
+    },
+    "level102": {
+      "total": 519,
+      "za": 274,
+      "sv": 245,
+      "other": 0,
+      "za_source_record_set_exact": 594,
+      "sv_source_record_set_exact": 623
+    }
+  },
+  "limitations": [
+    "Source blob identifiers returned by connector, not independently hashed.",
+    "Global is compared to sibling HOME resources, not independent external reference for all records.",
+    "Mode1 field2 nonzero is not playable availability.",
+    "No native ELF or consumer execution this round, no Level103 semantic progress, no new exporter, SQLite, or CI."
+  ]
+}
