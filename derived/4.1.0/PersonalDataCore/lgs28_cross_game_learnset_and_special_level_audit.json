@@ -1,0 +1,245 @@
+{
+  "version": "4.1.0",
+  "scope": "LGS28 direct GitHub binary reads and independent JS comparison; no ELF available this turn; no native execution or CI",
+  "baseline": {
+    "resource": "a70f858ac8353d3c6fa411d0a2ae5780f6e826d2",
+    "client": "97f1058f765cd7b43dde7504d4f450e64e0f4077",
+    "readback": 2
+  },
+  "method": {
+    "cohort": "native field2 nonzero, valid PKHeX form-index mapping and independent game presence filter; GG explicit species/form rules; not a proof of complete reverse presence coverage",
+    "learnset": "unique level:move pairs; reference BinLinkerAccessor16 floor(length/3); raw levels <=100; ZA previous 102->0 normalization only; PLA child0 u16 move, child1 u8 level, child2 u8 mastery; absent scalar default zero",
+    "gender": "empirical 30->31,126->127,189->191, otherwise identity"
+  },
+  "new_modes": [
+    {
+      "mode": 1,
+      "name": "beluga",
+      "game": "gg",
+      "records": 188,
+      "flag_on": 1108,
+      "unmapped_on": 141,
+      "nonpresent_on": 779,
+      "present_off": 1,
+      "fields_equal": 3384,
+      "fields_total": 3384,
+      "learn_records_exact": 188,
+      "pairs": 2258,
+      "level101": 3465,
+      "source_blobs": [
+        "1fe6d181a26fe556661616ea988ca211a05a87a3",
+        "1a7fa16b2d2c5fcb876202e25a63336fe2932d38",
+        "4fe8513d72c3cb9975c88df76a12a5cf7e03998e"
+      ]
+    },
+    {
+      "mode": 2,
+      "name": "orion",
+      "game": "swsh",
+      "records": 785,
+      "flag_on": 785,
+      "present_off": 1,
+      "fields_equal": 14130,
+      "fields_total": 14130,
+      "learn_records_exact": 785,
+      "pairs": 12249,
+      "level101": 35921,
+      "source_blobs": [
+        "2832cfd5fe0e89f32aecad19f08dcccee7eb39f8",
+        "36ce653dc5693252b9a301e77d48b387f8f1de68",
+        "4ce3c5828754510922fd84b15f0a776dcef4d1e6"
+      ]
+    },
+    {
+      "mode": 4,
+      "name": "delphis",
+      "game": "bdsp",
+      "records": 559,
+      "flag_on": 559,
+      "present_off": 1,
+      "fields_equal": 10062,
+      "fields_total": 10062,
+      "learn_records_exact": 559,
+      "pairs": 8383,
+      "level101": 21241,
+      "source_blobs": [
+        "cff07a79afc90b37562fecf22f51727dbbac01a0",
+        "25e7ec955631e1378f5bebdb520f1bd0da59f14e",
+        "4ee89e023e115b5d1d394187d8518fe3c7ca643a"
+      ]
+    },
+    {
+      "mode": 3,
+      "name": "hayabusa",
+      "game": "la",
+      "records": 318,
+      "flag_on": 318,
+      "present_off": 0,
+      "fields_equal": 5406,
+      "fields_total": 5724,
+      "hatch_equal": 0,
+      "learn_records_exact": 318,
+      "pairs": 2307,
+      "level101": 4198,
+      "source_blobs": [
+        "0f6c12fdeb26f61f480cc4a55e65b2896459f147",
+        "5ece060de236b87fb73e0131b32765bc3d3924a8",
+        "eefe34ceccfa343aa3e2d9085677bc46668f8632",
+        "8cf04ffd92a348d929b14f28849aa77ffcc76fbb"
+      ]
+    }
+  ],
+  "pla_mastery": {
+    "records": 318,
+    "reference_pairs": 2307,
+    "matched": 2307,
+    "exact": 318,
+    "missing": 0,
+    "extra": 0,
+    "initial_excluding_zero": {
+      "exact": 299,
+      "missing": 19
+    },
+    "zero_examples": [
+      [
+        63,
+        0,
+        100,
+        1,
+        0
+      ],
+      [
+        64,
+        0,
+        100,
+        1,
+        0
+      ],
+      [
+        65,
+        0,
+        100,
+        1,
+        0
+      ],
+      [
+        122,
+        0,
+        102,
+        25,
+        0
+      ],
+      [
+        129,
+        0,
+        150,
+        1,
+        0
+      ]
+    ],
+    "note": "keep raw child2 absence separately; ordinary rows child1<=100 and child2<=100; no runtime mastery rules asserted"
+  },
+  "special": {
+    "global": {
+      "blob": "623aeda088291a66db281ff81ad69fe9c24a545f",
+      "records": 1479,
+      "level101": 51332,
+      "level102": 519,
+      "independent_reference": false
+    },
+    "sv": {
+      "level101": 40590,
+      "level102": 316,
+      "reference_level0": 278,
+      "level102_overlap_with_reference_level0": 0,
+      "tm_reference": 43538,
+      "tm_missing": 5961,
+      "tm_extra": 3013,
+      "tm_exact_records": 9,
+      "flagoff_101": 15698
+    },
+    "za": {
+      "level101": 14838,
+      "level102": 274,
+      "flagoff_101": 31120,
+      "flagoff_102": 20,
+      "child2_special_flagoff": {
+        "101": 11,
+        "102": 1,
+        "103": 22
+      },
+      "child2_special_flagon": 0,
+      "examples103": [
+        [
+          151,
+          0,
+          100,
+          94,
+          103
+        ],
+        [
+          251,
+          0,
+          100,
+          195,
+          103
+        ],
+        [
+          492,
+          0,
+          100,
+          465,
+          103
+        ],
+        [
+          493,
+          0,
+          100,
+          449,
+          103
+        ]
+      ],
+      "tm_reference": 17867,
+      "tm_missing": 3061,
+      "tm_extra": 32,
+      "tm_exact_records": 31,
+      "tm_list_length": 160,
+      "tm_declared_capacity": 230
+    },
+    "bdsp": {
+      "native101_unique": 21238,
+      "tm_reference": 16977,
+      "tm_missing": 0,
+      "tm_extra": 4261,
+      "tm_exact_records": 116
+    }
+  },
+  "za_flags": {
+    "total_records": 1445,
+    "cohort": 594,
+    "flag23": {
+      "records": 99,
+      "nonbase": 99,
+      "base": 0,
+      "distinct_species": null
+    },
+    "flag24": {
+      "records": 39,
+      "nonbase": 0,
+      "base": 39,
+      "distinct_species": 39
+    },
+    "both": 0,
+    "shared_species": 16,
+    "neither_present_cohort": 456,
+    "flagoff_both_zero": 851,
+    "semantic": "form-related and base-form predicates; not official names; neither equated with Mega or gender display"
+  },
+  "limitations": [
+    "No new ELF disassembly (file unavailable); no native semantic identification of 101/102/103 or ZA flags.",
+    "GG TM array name extraction failed; no GG TM claim.",
+    "ZA reference TM list contains 160 enumerated moves despite 230 capacity; comparisons restricted to enumerated list.",
+    "Global data not independently matched; no complete reverse presence check; reference species-zero dummy may contribute to present_off count.",
+    "No product exporter, SQLite, or CI execution."
+  ]
+}
