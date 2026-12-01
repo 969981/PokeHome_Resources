@@ -4,6 +4,7 @@ The caller must obtain the expected SHA256 from a trusted release channel.
 No network access, game access, or in-place SQLite modification.
 """
 import argparse
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -36,7 +37,7 @@ def parse_manifest(path, expected):
 def verify(db, info):
     if not db.is_file() or db.stat().st_size != info["byteLength"] or sha256(db) != info["sha256"]:
         raise ValueError("Database size or digest mismatch")
-    with sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True) as conn:
+    with closing(sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
         audit = conn.execute("SELECT value FROM metadata WHERE key='audit'").fetchone()
         metadata = json.loads(audit[0]) if audit else {}
         if metadata.get("version") != VERSION or metadata.get("schema") != SCHEMA:
