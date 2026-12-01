@@ -10,13 +10,13 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 42febf51e80cc9fe6639bbca68ac688875f5ef17
+  TARGET_SHA: 63e50140fed0d2a9298e2439e75b5d81231d8dfe
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
     if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Enable long paths
         shell: pwsh
@@ -36,7 +36,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Offline audit and .NET regression
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Offline audit and full client regression
         working-directory: target
         shell: pwsh
         run: |
@@ -77,6 +80,50 @@ jobs:
           Invoke-PrivateStage 'winforms-build' { dotnet build HomeLive.App/HomeLive.App.csproj -c Release --nologo }
           Invoke-PrivateStage 'core-tests' { dotnet test HomeLive.Core.Tests/HomeLive.Core.Tests.csproj -c Release --nologo --logger 'trx;LogFileName=core.trx' --results-directory $temp }
           Invoke-PrivateStage 'host-tests' { dotnet test HomeLive.Host.Tests/HomeLive.Host.Tests.csproj -c Release --nologo --logger 'trx;LogFileName=host.trx' --results-directory $temp }
+          Push-Location tauri2-app/frontend
+          try {
+            Invoke-PrivateStage 'npm-ci' { npm.cmd ci --no-audit --no-fund }
+            Invoke-PrivateStage 'frontend-lock-unchanged' { git diff --exit-code -- package-lock.json }
+            Invoke-PrivateStage 'frontend-typecheck' { npm.cmd run typecheck }
+            Invoke-PrivateStage 'frontend-lint' { npm.cmd run lint }
+            Invoke-PrivateStage 'frontend-tests' { npm.cmd test }
+            Invoke-PrivateStage 'frontend-build' { npm.cmd run build }
+          } finally { Pop-Location }
+          Push-Location tauri2-app/src-tauri
+          $originalConfig = Get-Content -Raw 'tauri.conf.json'
+          try {
+            $config = $originalConfig | ConvertFrom-Json
+            $config.bundle.externalBin = @()
+            $config | ConvertTo-Json -Depth 30 | Set-Content 'tauri.conf.json' -Encoding utf8NoBOM
+            Invoke-PrivateStage 'rust-check' { cargo check --locked --all-targets }
+            Invoke-PrivateStage 'rust-directory-tests' { cargo test --locked directory_tests }
+          } finally {
+            [System.IO.File]::WriteAllText((Join-Path $PWD 'tauri.conf.json'), $originalConfig)
+            Pop-Location
+          }
+          Invoke-PrivateStage 'portable-uv' {
+            if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
+              python -m pip install uv==0.9.7
+              if ($LASTEXITCODE -ne 0) { throw 'uv install failed' }
+            }
+            uv --version
+          }
+          $releaseDir = Join-Path $temp 'portable-release'
+          Invoke-PrivateStage 'portable-build' { pwsh -NoProfile -File scripts/Build-TauriRelease.ps1 -OutputDir $releaseDir -VerifySidecar }
+          Invoke-PrivateStage 'portable-verify' {
+            $zips = @(Get-ChildItem -LiteralPath $releaseDir -Filter 'HomeLive-Desktop-win-x64-portable-*.zip' -File)
+            if ($zips.Count -ne 1) { throw 'Expected exactly one portable ZIP' }
+            $extracted = Join-Path $temp 'portable-extracted'
+            Expand-Archive -LiteralPath $zips[0].FullName -DestinationPath $extracted
+            $manifest = Get-Content -Raw -LiteralPath (Join-Path $extracted 'RELEASE-MANIFEST.json') | ConvertFrom-Json
+            if ($manifest.gitCommit -ne (git rev-parse --short HEAD).Trim() -or $manifest.runtimeIdentifier -ne 'win-x64') { throw 'Release identity mismatch' }
+            foreach ($name in @('homelive-desktop.exe','homelive-host.exe')) {
+              $entry = @($manifest.files | Where-Object { $_.name -eq $name })
+              $file = Join-Path $extracted $name
+              if ($entry.Count -ne 1 -or (Get-Item -LiteralPath $file).Length -ne $entry[0].bytes -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entry[0].sha256) { throw 'Portable hash/length mismatch' }
+            }
+            git diff --exit-code -- tauri2-app/src-tauri/tauri.conf.json
+          }
           if ($script:failed) { exit 1 }
       - name: Preserve audit and bounded diagnostics privately
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
