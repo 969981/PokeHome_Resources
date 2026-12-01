@@ -1,0 +1,35 @@
+name: HOME41 PersonalDataCore resource audit
+on:
+  workflow_dispatch:
+  push:
+    branches: ['4.1.0']
+    paths:
+      - '.github/workflows/home41-personal-data-audit.yml'
+      - 'tools/audit_home41_personal_data.py'
+permissions:
+  contents: read
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal/
+            /tools/audit_home41_personal_data.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate pinned resource identity and decode
+        run: python tools/audit_home41_personal_data.py --source 57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal --output personal-audit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home41-personal-data-candidate-audit
+          path: personal-audit/
+          if-no-files-found: error
+          retention-days: 14
