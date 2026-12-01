@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 5323ab5693af9ee0de2a928a82cf6b8e0dd34af6
+  TARGET_SHA: 45ba04bae62001e335422fe4d650764ca4139d4f
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -84,6 +84,16 @@ jobs:
           Invoke-PrivateStage 'historical-fingerprint-self-test' { python scripts/runtime/historical_fingerprint_benchmark.py --self-test }
           Invoke-PrivateStage 'historical-real-elf-baseline' { python scripts/runtime/historical_fingerprint_benchmark.py --output $audit }
           Invoke-PrivateStage 'elf-fingerprint-self-test' { python scripts/runtime/elf_function_fingerprints.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-self-test' { python scripts/runtime/native_upgrade_candidates.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-dependencies' { python -m pip install pyelftools==0.32 }
+          Invoke-PrivateStage 'native-upgrade-cfi-callgraph' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            if ((Get-FileHash -LiteralPath $elf -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'bdb558f795710a89aee1af7ed3b5de359a4ca0b4fef6dcdca62e597b9d45df7a') { throw 'Pinned ELF mismatch' }
+            $report = Join-Path $audit 'native-upgrade-callgraph.json'
+            python scripts/runtime/native_upgrade_candidates.py --elf $elf --output $report
+            if ($LASTEXITCODE -ne 0) { throw 'CFI extraction failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['manifest']['functions']) > 23; assert len(d['call_graph']) == len(d['manifest']['functions']); assert d['approval']=='none'" $report
+          }
           Invoke-PrivateStage 'upgrade-assistant-self-test' { python scripts/runtime/upgrade_evidence_assistant.py --self-test }
           Invoke-PrivateStage 'upgrade-assistant-baseline' { python scripts/runtime/upgrade_evidence_assistant.py --output $audit }
           if (Test-Path (Join-Path $audit 'summary.json')) {
@@ -163,7 +173,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json')) {
+            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
