@@ -1,0 +1,55 @@
+{
+  "version": "4.1.0",
+  "schema": "candidate-v0.5",
+  "source_commit": "967d1bf8fd4cc09273b375de1fa64428a2d143a1",
+  "workflow": {
+    "run_id": 46634554474,
+    "job_id": 142597523241,
+    "conclusion": "success",
+    "artifact": {
+      "id": 15480227702,
+      "name": "home41-personal-data-core-candidate",
+      "size_in_bytes": 8598201,
+      "digest": "sha256:1862ad54e8534441a9273d9a38d461f627105ee7cf661ff823650ef679b27048",
+      "expired": false,
+      "expires_at": "2026-12-15T11:15:02Z"
+    }
+  },
+  "verified_from": "GitHub Actions job steps and actual build log; artifact metadata; archive contents not independently downloaded or read",
+  "results": {
+    "syntax_check": "passed",
+    "synthetic_checks": "11/11",
+    "source_files": 7,
+    "personal": 8485,
+    "learnset": 360484,
+    "global_provenance": 1478,
+    "global_ambiguous_matches": 30,
+    "global_selected": {
+      "1": 6,
+      "2": 181,
+      "3": 6,
+      "4": 68,
+      "5": 623,
+      "7": 594
+    },
+    "sqlite_integrity_check": "passed by exporter exit status",
+    "foreign_key_check": "passed by exporter exit status",
+    "release_ready": false,
+    "semantic_validation": "partial"
+  },
+  "legacy": {
+    "run_id": 46634554370,
+    "job_id": 142597523079,
+    "conclusion": "failure",
+    "decoded_files": 7,
+    "personal": 8485,
+    "learnset": 360484,
+    "reason": "historical unknown-extra-parent-field policy marks schema coverage requires_review, exit 1; no parser exception observed"
+  },
+  "limitations": [
+    "Actual archive not independently opened; SHA256SUMS created by CI but individual SQLite hash not read.",
+    "Temporary artifact, not durable V1.0 release.",
+    "Level101 exact sources, ZA flags and Plus103, PLA hatch and color, SV discrepancy remain open.",
+    "No new ELF analysis or client integration."
+  ]
+}
