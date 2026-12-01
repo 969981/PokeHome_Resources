@@ -47,7 +47,7 @@ jobs:
         shell: pwsh
         run: python tools/verify_home41_personal_update.py (Join-Path $env:RUNNER_TEMP 'personal')
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
+    if: ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.head_commit.message == 'LGS36 publish verified PersonalDataCore Candidate V0.5')) && github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
     needs: installer
     permissions:
       contents: write
