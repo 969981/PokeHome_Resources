@@ -1,0 +1,64 @@
+name: HOME41 PersonalDataCore CSharp cross-repository acceptance
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-personal-csharp-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 95c8534e0f2c7aa9e3a2effb15a6a255175129d5
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal/
+            /tools/audit_home41_personal_data.py
+            /tools/export_home41_personal_core.py
+            /tools/verify_home41_personal_core.py
+          path: resources
+      - uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: e776b2ba5700c95f9c6b22311f6f70847b8159d4
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /HomeLive.Core/Research/PersonalDataCatalog.cs
+            /tools/PersonalDataCatalogSmoke/
+          path: target
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build candidate database from pinned resources
+        working-directory: resources
+        run: |
+          python tools/export_home41_personal_core.py --source 57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal --output "$RUNNER_TEMP/PersonalDataCore.sqlite"
+          python tools/verify_home41_personal_core.py "$RUNNER_TEMP/PersonalDataCore.sqlite"
+      - name: Run pinned CSharp query smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C target rev-parse HEAD)" = e776b2ba5700c95f9c6b22311f6f70847b8159d4
+          before=$(sha256sum "$RUNNER_TEMP/PersonalDataCore.sqlite")
+          if ! dotnet run --project target/tools/PersonalDataCatalogSmoke/PersonalDataCatalogSmoke.csproj -c Release -- "$RUNNER_TEMP/PersonalDataCore.sqlite" > "$RUNNER_TEMP/private-smoke.log" 2>&1; then
+            echo "::error::CSharp smoke failed; private output suppressed"
+            exit 1
+          fi
+          grep -Fx '10/10 read-only C# queries PASS' "$RUNNER_TEMP/private-smoke.log"
+          test "$before" = "$(sha256sum "$RUNNER_TEMP/PersonalDataCore.sqlite")"
+          echo 'Database unchanged PASS'
+      - name: Remove private workspace and logs
+        if: always()
+        run: rm -rf target "$RUNNER_TEMP/private-smoke.log"
