@@ -1,0 +1,50 @@
+name: HOME41 PersonalDataCore permanent Release download acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-personal-release-download-acceptance.yml']
+permissions:
+  contents: read
+env:
+  EXPECTED_SHA: 1ae6542b3f3fac135628ad7b8f92554631c00836fe37f99fc37b410e336c2f81
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  download:
+    if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 483faa397d2326d32627b319b38823eeec50ed9c
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/update_home41_personal_core.py
+            /tools/install_home41_personal_core.py
+            /tools/verify_home41_personal_core.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download the actual published Release and activate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $data = Join-Path $env:RUNNER_TEMP 'data'
+          python tools/update_home41_personal_core.py --data-root $data --expected-sha256 $env:EXPECTED_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Release download or activation failed' }
+          $resource = Join-Path $data 'resources/personal'
+          $db = Join-Path $resource ($env:EXPECTED_SHA + '.sqlite')
+          $manifest = Get-Content (Join-Path $resource 'manifest.json') -Raw | ConvertFrom-Json
+          if ($manifest.sha256 -ne $env:EXPECTED_SHA -or (Get-FileHash $db -Algorithm SHA256).Hash -ine $env:EXPECTED_SHA) { throw 'Installed resource identity mismatch' }
+          python tools/verify_home41_personal_core.py $db
+          if ($LASTEXITCODE -ne 0) { throw 'Independent SQLite verification failed' }
+          python tools/install_home41_personal_core.py activate --data-root $data --expected-sha256 $env:EXPECTED_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Reactivation failed' }
+          if ((Get-FileHash $db -Algorithm SHA256).Hash -ine $env:EXPECTED_SHA) { throw 'Database modified' }
+          Write-Output 'Real Release download and verified activation PASS'
