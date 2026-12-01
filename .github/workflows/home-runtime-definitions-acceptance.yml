@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 7fd1fca86d56c4f5a3e5d0f39e50910b3d4a6d37
+  TARGET_SHA: 5323ab5693af9ee0de2a928a82cf6b8e0dd34af6
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -81,6 +81,8 @@ jobs:
           Invoke-PrivateStage 'upgrade-inventory-self-test' { python scripts/runtime/build_upgrade_inventory.py --self-test }
           $baseline = Join-Path $env:GITHUB_WORKSPACE 'inventory-baseline/docs/devlog/ci/runtime-definitions-46614349393-1/upgrade-upgrade_checklist.json'
           Invoke-PrivateStage 'upgrade-evidence-inventory' { python scripts/runtime/build_upgrade_inventory.py --check --output $audit --baseline $baseline }
+          Invoke-PrivateStage 'historical-fingerprint-self-test' { python scripts/runtime/historical_fingerprint_benchmark.py --self-test }
+          Invoke-PrivateStage 'historical-real-elf-baseline' { python scripts/runtime/historical_fingerprint_benchmark.py --output $audit }
           Invoke-PrivateStage 'elf-fingerprint-self-test' { python scripts/runtime/elf_function_fingerprints.py --self-test }
           Invoke-PrivateStage 'upgrade-assistant-self-test' { python scripts/runtime/upgrade_evidence_assistant.py --self-test }
           Invoke-PrivateStage 'upgrade-assistant-baseline' { python scripts/runtime/upgrade_evidence_assistant.py --output $audit }
@@ -161,7 +163,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json')) {
+            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
