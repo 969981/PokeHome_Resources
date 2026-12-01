@@ -1,0 +1,206 @@
+{
+  "version": "4.1.0",
+  "evidence": "Direct base64 read; actual bytes, sizes and Git blob SHA verified against LGS23 manifest; independent JS parser. Not Actions artifact.",
+  "resources": [
+    {
+      "mode": 0,
+      "name": "global",
+      "records": 1479,
+      "distinct_species": 1026,
+      "nested": 72250,
+      "flag2_nonzero": 1478,
+      "extra_parent_fields": [],
+      "child_presence": [
+        71831,
+        72250,
+        0
+      ],
+      "duplicate_keys": 0,
+      "query_bounds_exceptions": 0,
+      "extra_child_fields": []
+    },
+    {
+      "mode": 1,
+      "name": "beluga",
+      "records": 1109,
+      "distinct_species": 810,
+      "nested": 38083,
+      "flag2_nonzero": 1108,
+      "extra_parent_fields": [],
+      "child_presence": [
+        37804,
+        38083,
+        0
+      ],
+      "duplicate_keys": 0,
+      "query_bounds_exceptions": 0,
+      "extra_child_fields": []
+    },
+    {
+      "mode": 2,
+      "name": "orion",
+      "records": 1192,
+      "distinct_species": 899,
+      "nested": 66463,
+      "flag2_nonzero": 785,
+      "extra_parent_fields": [],
+      "child_presence": [
+        66137,
+        66463,
+        0
+      ],
+      "duplicate_keys": 0,
+      "query_bounds_exceptions": 0,
+      "extra_child_fields": []
+    },
+    {
+      "mode": 3,
+      "name": "hayabusa",
+      "records": 1276,
+      "distinct_species": 906,
+      "nested": 11075,
+      "flag2_nonzero": 318,
+      "extra_parent_fields": [],
+      "child_presence": [
+        11075,
+        10769,
+        6486
+      ],
+      "duplicate_keys": 0,
+      "query_bounds_exceptions": 0,
+      "extra_child_fields": []
+    },
+    {
+      "mode": 4,
+      "name": "delphis",
+      "records": 560,
+      "distinct_species": 494,
+      "nested": 29625,
+      "flag2_nonzero": 559,
+      "extra_parent_fields": [],
+      "child_presence": [
+        29486,
+        29625,
+        0
+      ],
+      "duplicate_keys": 0,
+      "query_bounds_exceptions": 0,
+      "extra_child_fields": []
+    },
+    {
+      "mode": 5,
+      "name": "titan",
+      "records": 1424,
+      "distinct_species": 1026,
+      "nested": 76796,
+      "flag2_nonzero": 979,
+      "extra_parent_fields": [
+        22,
+        23,
+        24
+      ],
+      "child_presence": [
+        76402,
+        76796,
+        0
+      ],
+      "duplicate_keys": 0,
+      "query_bounds_exceptions": 0,
+      "extra_child_fields": []
+    },
+    {
+      "mode": 7,
+      "name": "ikkaku",
+      "records": 1445,
+      "distinct_species": 1011,
+      "nested": 66192,
+      "flag2_nonzero": 594,
+      "extra_parent_fields": [
+        22,
+        23,
+        24
+      ],
+      "child_presence": [
+        65780,
+        66192,
+        20234
+      ],
+      "duplicate_keys": 0,
+      "query_bounds_exceptions": 0,
+      "extra_child_fields": []
+    }
+  ],
+  "totals": {
+    "files": 7,
+    "bytes": 4801220,
+    "records": 8485,
+    "nested": 360484,
+    "duplicate_keys": 0,
+    "query_bounds_exceptions": 0
+  },
+  "extra_field_presence": {
+    "titan": [
+      522,
+      226,
+      284
+    ],
+    "ikkaku": [
+      873,
+      99,
+      39
+    ]
+  },
+  "comparison": {
+    "method": "native field2 nonzero; PKHeX species/form index and presence checked",
+    "reference": [
+      {
+        "name": "titan",
+        "game": "sv",
+        "reference_blob": "a44a6621a093e0e82944a7cc0c08f1408bc7a6dd",
+        "compared": 979,
+        "nonbase_forms": 246,
+        "flag_zero_skipped": 445,
+        "gender_equal": 305,
+        "color_equal": 976
+      },
+      {
+        "name": "ikkaku",
+        "game": "za",
+        "reference_blob": "022653cf69cc732a73f5200087ff167599200ef5",
+        "compared": 594,
+        "nonbase_forms": 230,
+        "flag_zero_skipped": 851,
+        "gender_equal": 120,
+        "color_equal": 583
+      }
+    ],
+    "fields_all_equal": [
+      "type1",
+      "type2",
+      "ability1",
+      "ability2",
+      "abilityH",
+      "hp",
+      "atk",
+      "def",
+      "spa",
+      "spd",
+      "spe",
+      "growth",
+      "height",
+      "weight",
+      "hatch",
+      "friendship"
+    ],
+    "compared": 1573,
+    "field_comparisons": 28314,
+    "raw_equal": 27152,
+    "raw_unequal": 1162
+  },
+  "status": "requires_review",
+  "limitations": [
+    "Extra fields 22..24 widths and meaning unknown",
+    "Gender raw encoding differences; color candidate differs",
+    "No actual SQLite export or Actions result verified; remaining five modes not independently compared"
+  ]
+}
