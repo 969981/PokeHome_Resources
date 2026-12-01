@@ -75,29 +75,12 @@ jobs:
           if ((git -C target rev-parse HEAD) -ne '89505fd5c8bcc5f5c7723cb77c3c42cfd9892a36') { throw 'Unexpected private revision' }
           $dir = Join-Path $env:RUNNER_TEMP 'personal'
           $manifest = Get-Content (Join-Path $dir 'manifest.json') -Raw | ConvertFrom-Json
-          if ($manifest.schema -ne 'candidate-v0.5' -or $manifest.gameVersion -ne '4.1.0' -or $manifest.sha256 -notmatch '^[0-9a-f]{64}
-          $expected = ((Get-Content (Join-Path $env:RUNNER_TEMP 'personal/SHA256SUMS') -Raw).Trim() -split '\s+')[0]
-          $before = (Get-FileHash $db -Algorithm SHA256).Hash
-          if ($before -ine $expected -or $before -ine $manifest.sha256) { throw 'Downloaded resource SHA256 mismatch' }
-          $log = Join-Path $env:RUNNER_TEMP 'private-smoke.log'
-          dotnet run --project target/tools/PersonalDataCatalogSmoke/PersonalDataCatalogSmoke.csproj -c Release -- $db *> $log
-          if ($LASTEXITCODE -ne 0) { throw 'CSharp smoke failed; private logs suppressed' }
-          if (-not (Select-String -Path $log -Pattern '^10/10 read-only C# queries PASS$' -Quiet)) { throw 'Catalog marker missing' }
-          if (-not (Select-String -Path $log -Pattern '^12/12 shared resource smoke PASS$' -Quiet)) { throw 'Shared service marker missing' }
-          if ((Get-FileHash $db -Algorithm SHA256).Hash -ne $before) { throw 'Downloaded database changed' }
-          Write-Output 'Downloaded artifact SHA256 PASS; catalog 10/10; shared resource 12/12; database unchanged PASS'
-      - name: Remove private workspace and logs
-        if: always()
-        shell: pwsh
-        run: |
-          Remove-Item target -Recurse -Force -ErrorAction SilentlyContinue
-          Remove-Item (Join-Path $env:RUNNER_TEMP 'private-smoke.log') -Force -ErrorAction SilentlyContinue
-) { throw 'Invalid artifact manifest' }
+          if ($manifest.schema -ne 'candidate-v0.5' -or $manifest.gameVersion -ne '4.1.0' -or $manifest.sha256 -notmatch '^[0-9a-f]{64}$') { throw 'Invalid artifact manifest' }
           $db = Join-Path $dir ($manifest.sha256 + '.sqlite')
           if ((Get-Item $db).Length -ne $manifest.byteLength) { throw 'Artifact length mismatch' }
-          $expected = ((Get-Content (Join-Path $env:RUNNER_TEMP 'personal/SHA256SUMS') -Raw).Trim() -split '\s+')[0]
+          $expected = ((Get-Content (Join-Path $dir 'SHA256SUMS') -Raw).Trim() -split '\s+')[0]
           $before = (Get-FileHash $db -Algorithm SHA256).Hash
-          if ($before -ine $expected) { throw 'Downloaded resource SHA256 mismatch' }
+          if ($before -ine $expected -or $before -ine $manifest.sha256) { throw 'Downloaded resource SHA256 mismatch' }
           $log = Join-Path $env:RUNNER_TEMP 'private-smoke.log'
           dotnet run --project target/tools/PersonalDataCatalogSmoke/PersonalDataCatalogSmoke.csproj -c Release -- $db *> $log
           if ($LASTEXITCODE -ne 0) { throw 'CSharp smoke failed; private logs suppressed' }
