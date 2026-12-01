@@ -94,7 +94,22 @@
       "independent_verifier": "pass"
     },
     "full_comparison_run": 46678073376,
-    "full_comparison": "pending"
+    "full_comparison": {
+      "windows": {
+        "job": 142751399029,
+        "logical_equal": true,
+        "byte_equal": false,
+        "byte_difference_count": 955370,
+        "header_version_only": false
+      },
+      "linux": {
+        "job": 142751399551,
+        "logical_equal": true,
+        "byte_equal": true,
+        "byte_difference_count": 0
+      },
+      "scope": "all six tables in canonical primary-key order, sqlite_master schema, user_version, application_id, integrity and foreign keys; no claim of byte reproducibility across engine versions"
+    }
   },
   "limitations": [
     "Not a legality authority or V1.0.",
