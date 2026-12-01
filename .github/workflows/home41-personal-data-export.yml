@@ -7,6 +7,7 @@ on:
       - '.github/workflows/home41-personal-data-export.yml'
       - 'tools/export_home41_personal_core.py'
       - 'tools/audit_home41_personal_data.py'
+      - 'tools/verify_home41_personal_core.py'
 permissions:
   contents: read
 jobs:
@@ -23,6 +24,7 @@ jobs:
             /57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal/
             /tools/audit_home41_personal_data.py
             /tools/export_home41_personal_core.py
+            /tools/verify_home41_personal_core.py
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -30,9 +32,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m py_compile tools/audit_home41_personal_data.py tools/export_home41_personal_core.py
+          python -m py_compile tools/audit_home41_personal_data.py tools/export_home41_personal_core.py tools/verify_home41_personal_core.py
           mkdir -p personal-core
           python tools/export_home41_personal_core.py --source 57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal --output personal-core/PersonalDataCore.sqlite | tee personal-core/build.log
+          python tools/verify_home41_personal_core.py personal-core/PersonalDataCore.sqlite --output personal-core/verification.json
+          python tools/export_home41_personal_core.py --source 57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal --output "$RUNNER_TEMP/rebuild.sqlite"
+          cmp personal-core/PersonalDataCore.sqlite "$RUNNER_TEMP/rebuild.sqlite"
+          echo 'Deterministic byte-for-byte rebuild PASS'
           sha256sum personal-core/PersonalDataCore.sqlite > personal-core/SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:

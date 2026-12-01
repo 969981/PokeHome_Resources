@@ -105,9 +105,11 @@ def main():
     ap.add_argument("--output",type=pathlib.Path,required=True)
     args=ap.parse_args()
     selftest()
-    out=args.output
+    out=args.output.resolve()
+    if args.source.resolve()==out or args.source.resolve() in out.parents:
+        raise ValueError("output inside source")
     out.mkdir(parents=True,exist_ok=True)
-    report={"version":"4.1.0","schema":"candidate-v0.4","synthetic_checks":11,"resources":[]}
+    report={"version":"4.1.0","schema":"candidate-v0.5","synthetic_checks":11,"resources":[]}
     all_rows=[]
     for mode,prefix,size,sha in MANIFEST:
         name=prefix+"_personal_total.perbin"
@@ -120,7 +122,7 @@ def main():
             entry["git_blob"]=hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
             if entry["size"]!=size or entry["git_blob"]!=sha:
                 raise ValueError("resource identity mismatch")
-            rows=parse(raw)
+            rows=parse(raw,mode=mode)
             if not rows:raise ValueError("empty record vector")
             counts=collections.Counter((d[0],d[1]) for d in rows)
             entry.update(records=len(rows),unique_species_form=len(counts),
@@ -134,8 +136,9 @@ def main():
                 field_value_ranges={str(i):[min(d[i] for d in rows),max(d[i] for d in rows)] for i in range(21)},
                 present_counts={str(i):sum(i in d["present_fields"] for d in rows) for i in range(22)},
                 explicit_zero_counts={str(i):sum(i in d["present_fields"] and d[i]==0 for d in rows) for i in range(21)},
-                extra_parent_fields=sorted({i for d in rows for i in d["present_fields"] if i>21}),
-                extra_child_fields=sorted({i for d in rows for p in d["child_present_fields"] for i in p if i>2}),
+                extra_parent_fields=sorted({i for d in rows for i in d["present_fields"] if i>(24 if mode in (5,7) else 21)}),
+                known_extended_fields=sorted({i for d in rows for i in d["present_fields"] if 22<=i<=24 and mode in (5,7)}),
+                extra_child_fields=sorted({i for d in rows for p in d["child_present_fields"] for i in p if i>(2 if mode in (3,7) else 1)}),
                 status="decoded")
             # Preserve ordinal and duplicate records. Do not silently select a winner.
             all_rows.extend((mode,ordinal,d) for ordinal,d in enumerate(rows))
@@ -146,9 +149,10 @@ def main():
     report["total_records"]=len(all_rows)
     report["total_nested_records"]=sum(len(d[21]) for _,_,d in all_rows)
     report["duplicate_key_count"]=sum(len(e.get("duplicate_keys",[])) for e in report["resources"])
-    report["semantic_validation"]="not_performed"
+    report["semantic_validation"]="partial_schema_only"
+    report["release_ready"]=False
     report["schema_coverage"]="requires_review" if any(e.get("extra_parent_fields") or e.get("extra_child_fields") for e in report["resources"]) else ("no_extra_present_fields_observed" if report["decoded_files"]==7 else "incomplete")
-    report["status"]="pass_structural" if report["decoded_files"]==7 and not report["duplicate_key_count"] and report["schema_coverage"]=="no_extra_present_fields_observed" else "requires_review"
+    report["status"]="pass_structural" if report["decoded_files"]==7 and not report["duplicate_key_count"] and report["total_records"]==8485 and report["total_nested_records"]==360484 and not any(e.get("outside_native_query_bounds") for e in report["resources"]) and report["schema_coverage"]=="no_extra_present_fields_observed" else "requires_review"
     dbpath=out/"personal_candidates.sqlite"
     if dbpath.exists():dbpath.unlink()
     with sqlite3.connect(dbpath) as db:
@@ -158,8 +162,10 @@ def main():
         db.execute("CREATE TABLE nested(mode INTEGER NOT NULL, ordinal INTEGER NOT NULL, child_ordinal INTEGER NOT NULL, f00 INTEGER NOT NULL, f01 INTEGER NOT NULL, f02 INTEGER NOT NULL, PRIMARY KEY(mode,ordinal,child_ordinal), FOREIGN KEY(mode,ordinal) REFERENCES personal(mode,ordinal))")
         db.execute("CREATE TABLE personal_presence(mode INTEGER NOT NULL, ordinal INTEGER NOT NULL, field_id INTEGER NOT NULL, PRIMARY KEY(mode,ordinal,field_id), FOREIGN KEY(mode,ordinal) REFERENCES personal(mode,ordinal))")
         db.execute("CREATE TABLE nested_presence(mode INTEGER NOT NULL, ordinal INTEGER NOT NULL, child_ordinal INTEGER NOT NULL, field_id INTEGER NOT NULL, PRIMARY KEY(mode,ordinal,child_ordinal,field_id), FOREIGN KEY(mode,ordinal,child_ordinal) REFERENCES nested(mode,ordinal,child_ordinal))")
+        db.execute("CREATE TABLE personal_extended(mode INTEGER NOT NULL, ordinal INTEGER NOT NULL, field_id INTEGER NOT NULL, value INTEGER NOT NULL, PRIMARY KEY(mode,ordinal,field_id), FOREIGN KEY(mode,ordinal) REFERENCES personal(mode,ordinal))")
         db.execute("PRAGMA foreign_keys=ON")
         db.executemany("INSERT INTO personal VALUES("+",".join("?" for _ in range(23))+")",((m,o,*(d[i] for i in range(21))) for m,o,d in all_rows))
+        db.executemany("INSERT INTO personal_extended VALUES(?,?,?,?)",((m,o,i,d[i]) for m,o,d in all_rows for i in (22,23,24) if i in d))
         db.executemany("INSERT INTO nested VALUES(?,?,?,?,?,?)",((m,o,j,*c) for m,o,d in all_rows for j,c in enumerate(d[21])))
         db.executemany("INSERT INTO personal_presence VALUES(?,?,?)",((m,o,i) for m,o,d in all_rows for i in d["present_fields"]))
         db.executemany("INSERT INTO nested_presence VALUES(?,?,?,?)",((m,o,j,i) for m,o,d in all_rows for j,p in enumerate(d["child_present_fields"]) for i in p))
