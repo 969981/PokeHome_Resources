@@ -1,0 +1,188 @@
+name: HOME41 PersonalDataCore LGS37 native updater acceptance
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-personal-updater-lgs37.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 95c8534e0f2c7aa9e3a2effb15a6a255175129d5
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal/
+            /tools/audit_home41_personal_data.py
+            /tools/export_home41_personal_core.py
+            /tools/verify_home41_personal_core.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and independently verify resource
+        run: |
+          mkdir -p "$RUNNER_TEMP/personal"
+          python tools/export_home41_personal_core.py --source 57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal --output "$RUNNER_TEMP/personal/PersonalDataCore.sqlite"
+          python tools/verify_home41_personal_core.py "$RUNNER_TEMP/personal/PersonalDataCore.sqlite"
+          cd "$RUNNER_TEMP/personal"
+          sha256sum PersonalDataCore.sqlite > SHA256SUMS
+          python -c 'import hashlib,json,pathlib; p=pathlib.Path("PersonalDataCore.sqlite"); h=hashlib.sha256(p.read_bytes()).hexdigest(); pathlib.Path("manifest.json").write_text(json.dumps(dict(schema="candidate-v0.5",gameVersion="4.1.0",sha256=h,byteLength=p.stat().st_size),sort_keys=True)+"\n",encoding="utf-8"); p.rename(h+".sqlite"); pathlib.Path("SHA256SUMS").write_text(h+"  "+h+".sqlite\n",encoding="utf-8")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lgs37-personal-candidate-v05
+          path: ${{ runner.temp }}/personal/
+          if-no-files-found: error
+          retention-days: 14
+  dotnet:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Prepare checkout
+        shell: bash
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: 949ea123d2be3e5181b5c3b567998a1c79b4fac7
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          path: target
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: lgs37-personal-candidate-v05
+          path: ${{ runner.temp }}/personal
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Full Core Host WinForms build, test and real stdio RPC
+        working-directory: target
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git rev-parse HEAD) -ne '949ea123d2be3e5181b5c3b567998a1c79b4fac7') { throw 'Pinned checkout mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP 'personal'
+          $manifest = Get-Content (Join-Path $dir 'manifest.json') -Raw | ConvertFrom-Json
+          $db = Join-Path $dir ($manifest.sha256 + '.sqlite')
+          if ((Get-FileHash $db -Algorithm SHA256).Hash -ine $manifest.sha256) { throw 'Artifact digest mismatch' }
+          function Invoke-Private([string]$stage, [string]$exe, [string[]]$arguments) {
+            $log = Join-Path $env:RUNNER_TEMP ("lgs37-" + $stage + ".log")
+            & $exe @arguments *> $log
+            if ($LASTEXITCODE -ne 0) {
+              $codes = [regex]::Matches((Get-Content $log -Raw), '\b(?:error|warning)\s+((?:CS|MSB|NU|NETSDK)\d+)\b') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+              Write-Output ("Diagnostic codes: " + ($codes -join ', '))
+              throw "$stage failed (private output suppressed)"
+            }
+            Write-Output "$stage PASS"
+          }
+          Invoke-Private 'catalog-build' 'dotnet' @('build','tools/PersonalDataCatalogSmoke/PersonalDataCatalogSmoke.csproj','-c','Release','--nologo','-warnaserror')
+          $env:LGS37_UPDATER_SMOKE = '1'
+          Invoke-Private 'catalog-smoke' 'dotnet' @('run','--project','tools/PersonalDataCatalogSmoke/PersonalDataCatalogSmoke.csproj','-c','Release','--no-build','--',$db)
+          if (-not (Select-String -Path (Join-Path $env:RUNNER_TEMP 'lgs37-catalog-smoke.log') -Pattern '^12/12 shared resource smoke PASS$' -Quiet)) { throw 'Resource smoke marker missing' }
+          if (-not (Select-String -Path (Join-Path $env:RUNNER_TEMP 'lgs37-catalog-smoke.log') -Pattern '^LGS37 updater fault and rollback smoke PASS$' -Quiet)) { throw 'Updater smoke marker missing' }
+          Invoke-Private 'core-build' 'dotnet' @('build','HomeLive.Core/HomeLive.Core.csproj','-c','Release','--nologo','-warnaserror')
+          Invoke-Private 'host-build' 'dotnet' @('build','HomeLive.Host/HomeLive.Host.csproj','-c','Release','--nologo','-warnaserror')
+          Invoke-Private 'winforms-build' 'dotnet' @('build','HomeLive.App/HomeLive.App.csproj','-c','Release','--nologo','-warnaserror')
+          Invoke-Private 'rpc' 'python' @('tools/PersonalDataCatalogSmoke/verify_host_rpc.py','--host','HomeLive.Host/bin/Release/net10.0/homelive-host.dll','--database',$db,'--updater')
+          if (-not (Select-String -Path (Join-Path $env:RUNNER_TEMP 'lgs37-rpc.log') -Pattern '^8/8 actual Host RPC checks PASS$' -Quiet)) { throw 'RPC marker missing' }
+          if (-not (Select-String -Path (Join-Path $env:RUNNER_TEMP 'lgs37-rpc.log') -Pattern '^7/7 actual updater RPC checks PASS$' -Quiet)) { throw 'Updater RPC marker missing' }
+          Invoke-Private 'core-tests' 'dotnet' @('test','HomeLive.Core.Tests/HomeLive.Core.Tests.csproj','-c','Release','--nologo','-warnaserror')
+          Invoke-Private 'host-tests' 'dotnet' @('test','HomeLive.Host.Tests/HomeLive.Host.Tests.csproj','-c','Release','--nologo','-warnaserror')
+      - name: Remove private checkout and logs
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item target -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $env:RUNNER_TEMP 'lgs37-*.log') -Force -ErrorAction SilentlyContinue
+  frontend:
+    if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: 949ea123d2be3e5181b5c3b567998a1c79b4fac7
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          path: target
+          persist-credentials: false
+          sparse-checkout: |
+            tauri2-app/frontend
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Frontend install typecheck lint tests build
+        working-directory: target/tauri2-app/frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 949ea123d2be3e5181b5c3b567998a1c79b4fac7
+          npm ci --no-audit --no-fund >"$RUNNER_TEMP/lgs37-npm.log" 2>&1 || { echo "::error::npm ci failed"; exit 1; }
+          for stage in typecheck lint test build; do
+            if npm run "$stage" >"$RUNNER_TEMP/lgs37-$stage.log" 2>&1; then
+              echo "$stage PASS"
+            else
+              echo "::error::$stage failed (private output suppressed)"
+              exit 1
+            fi
+          done
+      - name: Remove private checkout and logs
+        if: always()
+        shell: bash
+        run: rm -rf target "$RUNNER_TEMP"/lgs37-*.log
+  linux-smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: 949ea123d2be3e5181b5c3b567998a1c79b4fac7
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /HomeLive.Core/Research/PersonalDataCatalog.cs
+            /HomeLive.Core/Research/PersonalDataResourceService.cs
+            /HomeLive.Core/Research/PersonalDataResourceUpdater.cs
+            /tools/PersonalDataCatalogSmoke/
+          path: target
+      - uses: actions/download-artifact@v4
+        with:
+          name: lgs37-personal-candidate-v05
+          path: ${{ runner.temp }}/personal
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Strict Linux resource service build and query
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C target rev-parse HEAD)" = 949ea123d2be3e5181b5c3b567998a1c79b4fac7
+          dir="$RUNNER_TEMP/personal"
+          sha=$(jq -er '.sha256' "$dir/manifest.json")
+          db="$dir/$sha.sqlite"
+          test "$(sha256sum "$db" | cut -d' ' -f1)" = "$sha"
+          log="$RUNNER_TEMP/lgs37-linux.log"
+          dotnet build target/tools/PersonalDataCatalogSmoke/PersonalDataCatalogSmoke.csproj -c Release --nologo -warnaserror >"$log" 2>&1 || { grep -oE '(error|warning) (CS|MSB|NU|NETSDK)[0-9]+' "$log" | sort -u || true; exit 1; }
+          export LGS37_UPDATER_SMOKE=1
+          dotnet run --project target/tools/PersonalDataCatalogSmoke/PersonalDataCatalogSmoke.csproj -c Release --no-build -- "$db" >"$log" 2>&1 || { echo "::error::Linux smoke failed"; exit 1; }
+          grep -Fx '10/10 read-only C# queries PASS' "$log"
+          grep -Fx '12/12 shared resource smoke PASS' "$log"
+          grep -Fx 'LGS37 updater fault and rollback smoke PASS' "$log"
+          test "$(sha256sum "$db" | cut -d' ' -f1)" = "$sha"
+      - name: Remove private workspace and logs
+        if: always()
+        shell: bash
+        run: rm -rf target "$RUNNER_TEMP/lgs37-linux.log"
