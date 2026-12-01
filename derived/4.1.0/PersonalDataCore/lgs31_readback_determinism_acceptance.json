@@ -1,0 +1,45 @@
+{
+  "version": "4.1.0",
+  "schema": "candidate-v0.5",
+  "resource_commit": "95c8534e0f2c7aa9e3a2effb15a6a255175129d5",
+  "export": {
+    "run": 46635708005,
+    "job": 142601512633,
+    "conclusion": "success",
+    "independent_sql_checks": 21,
+    "passed": 21,
+    "deterministic_byte_equal": true,
+    "sqlite_version": "3.46.1",
+    "sqlite_sha256": "1ae6542b3f3fac135628ad7b8f92554631c00836fe37f99fc37b410e336c2f81",
+    "artifact": {
+      "id": 15481488202,
+      "bytes": 8598650,
+      "digest": "sha256:d46eff026336699f58e51be5b3b90c33c635bfa9c6a0a5d3f2ccc0187da03765",
+      "expires_at": "2026-12-15T11:22:38Z"
+    }
+  },
+  "legacy": {
+    "run": 46635707962,
+    "job": 142601512341,
+    "conclusion": "success",
+    "decoded_files": 7,
+    "personal": 8485,
+    "nested": 360484,
+    "status": "pass_structural"
+  },
+  "client": {
+    "commit": "e776b2ba5700c95f9c6b22311f6f70847b8159d4",
+    "workflow_commit": "6efb13de1d52f5d97e444b770d51f7cf4d741253",
+    "run": 46635999218,
+    "job": 142602532811,
+    "status": "in_progress",
+    "conclusion": null,
+    "smoke_verified": false
+  },
+  "limitations": [
+    "Read-only verification executed on CI-generated database, not independently downloaded archive.",
+    "Byte determinism demonstrated twice on same CI environment, not across platforms.",
+    "Client smoke is isolated; full Core, Host, WinForms, Tauri integration and device tests not performed.",
+    "Remaining semantic candidates unresolved; V1.0 not released."
+  ]
+}
