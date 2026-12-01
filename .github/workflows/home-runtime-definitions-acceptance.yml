@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 45ba04bae62001e335422fe4d650764ca4139d4f
+  TARGET_SHA: 506fa931b8e03fe83018f5eec44cdd00d2bd33aa
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -85,6 +85,17 @@ jobs:
           Invoke-PrivateStage 'historical-real-elf-baseline' { python scripts/runtime/historical_fingerprint_benchmark.py --output $audit }
           Invoke-PrivateStage 'elf-fingerprint-self-test' { python scripts/runtime/elf_function_fingerprints.py --self-test }
           Invoke-PrivateStage 'native-upgrade-self-test' { python scripts/runtime/native_upgrade_candidates.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-relations-self-test' { python scripts/runtime/native_upgrade_relations.py }
+          Invoke-PrivateStage 'native-upgrade-relations-real-control' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $manifest = Join-Path $temp 'native-control-manifest.json'
+            $report = Join-Path $audit 'native-upgrade-relations-control.json'
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); m=dict(schema=1,elf_sha256=d['elf_sha256'],imagebase=d['imagebase'],functions=[dict(start_rva=r['rva'],end_rva=r['end_rva'],name=r['name']) for r in d['functions']]); json.dump(m,open(sys.argv[2],'w',encoding='utf-8'))" (Join-Path $audit 'historical-41-fingerprints.json') $manifest
+            if ($LASTEXITCODE -ne 0) { throw 'Control manifest generation failed' }
+            python scripts/runtime/native_upgrade_candidates.py --elf $elf --manifest $manifest --old-elf $elf --old-manifest $manifest --output $report
+            if ($LASTEXITCODE -ne 0) { throw 'Native reciprocal control failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); f=d['matches']; r=d['relations']; assert len(f)==len(r['reciprocal'])==23; exact=[x for x in f if x['status']=='exact-candidate']; assert len(exact)==19; assert all(x['old_rva']==x['candidates'][0]['rva'] for x in exact); assert all(x['old_rva']==x['target_rva'] for x in r['reciprocal'] if x['status']=='reciprocal-candidate'); assert r['approval']=='none'" $report
+          }
           Invoke-PrivateStage 'native-upgrade-dependencies' { python -m pip install pyelftools==0.32 }
           Invoke-PrivateStage 'native-upgrade-cfi-callgraph' {
             $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
@@ -173,7 +184,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json')) {
+            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
