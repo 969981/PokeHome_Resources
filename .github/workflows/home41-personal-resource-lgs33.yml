@@ -33,6 +33,7 @@ jobs:
           python tools/verify_home41_personal_core.py "$RUNNER_TEMP/personal/PersonalDataCore.sqlite"
           cd "$RUNNER_TEMP/personal"
           sha256sum PersonalDataCore.sqlite > SHA256SUMS
+          python -c 'import hashlib,json,pathlib; p=pathlib.Path("PersonalDataCore.sqlite"); h=hashlib.sha256(p.read_bytes()).hexdigest(); pathlib.Path("manifest.json").write_text(json.dumps(dict(schema="candidate-v0.5",gameVersion="4.1.0",sha256=h,byteLength=p.stat().st_size),sort_keys=True)+"\n",encoding="utf-8"); p.rename(h+".sqlite"); pathlib.Path("SHA256SUMS").write_text(h+"  "+h+".sqlite\n",encoding="utf-8")'
       - uses: actions/upload-artifact@v4
         with:
           name: lgs33-personal-candidate-v05
@@ -55,7 +56,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: 969981/HOME-Live-Plugin-CHS
-          ref: e8fc08c01446f6b796f018582a7d6484533c6066
+          ref: 89505fd5c8bcc5f5c7723cb77c3c42cfd9892a36
           token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -71,8 +72,29 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ((git -C target rev-parse HEAD) -ne 'e8fc08c01446f6b796f018582a7d6484533c6066') { throw 'Unexpected private revision' }
-          $db = Join-Path $env:RUNNER_TEMP 'personal/PersonalDataCore.sqlite'
+          if ((git -C target rev-parse HEAD) -ne '89505fd5c8bcc5f5c7723cb77c3c42cfd9892a36') { throw 'Unexpected private revision' }
+          $dir = Join-Path $env:RUNNER_TEMP 'personal'
+          $manifest = Get-Content (Join-Path $dir 'manifest.json') -Raw | ConvertFrom-Json
+          if ($manifest.schema -ne 'candidate-v0.5' -or $manifest.gameVersion -ne '4.1.0' -or $manifest.sha256 -notmatch '^[0-9a-f]{64}
+          $expected = ((Get-Content (Join-Path $env:RUNNER_TEMP 'personal/SHA256SUMS') -Raw).Trim() -split '\s+')[0]
+          $before = (Get-FileHash $db -Algorithm SHA256).Hash
+          if ($before -ine $expected -or $before -ine $manifest.sha256) { throw 'Downloaded resource SHA256 mismatch' }
+          $log = Join-Path $env:RUNNER_TEMP 'private-smoke.log'
+          dotnet run --project target/tools/PersonalDataCatalogSmoke/PersonalDataCatalogSmoke.csproj -c Release -- $db *> $log
+          if ($LASTEXITCODE -ne 0) { throw 'CSharp smoke failed; private logs suppressed' }
+          if (-not (Select-String -Path $log -Pattern '^10/10 read-only C# queries PASS$' -Quiet)) { throw 'Catalog marker missing' }
+          if (-not (Select-String -Path $log -Pattern '^12/12 shared resource smoke PASS$' -Quiet)) { throw 'Shared service marker missing' }
+          if ((Get-FileHash $db -Algorithm SHA256).Hash -ne $before) { throw 'Downloaded database changed' }
+          Write-Output 'Downloaded artifact SHA256 PASS; catalog 10/10; shared resource 12/12; database unchanged PASS'
+      - name: Remove private workspace and logs
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item target -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $env:RUNNER_TEMP 'private-smoke.log') -Force -ErrorAction SilentlyContinue
+) { throw 'Invalid artifact manifest' }
+          $db = Join-Path $dir ($manifest.sha256 + '.sqlite')
+          if ((Get-Item $db).Length -ne $manifest.byteLength) { throw 'Artifact length mismatch' }
           $expected = ((Get-Content (Join-Path $env:RUNNER_TEMP 'personal/SHA256SUMS') -Raw).Trim() -split '\s+')[0]
           $before = (Get-FileHash $db -Algorithm SHA256).Hash
           if ($before -ine $expected) { throw 'Downloaded resource SHA256 mismatch' }
