@@ -31,12 +31,13 @@ jobs:
             /tools/verify_home41_personal_core.py
       - uses: actions/checkout@v4
         with:
-          ref: ecd529753b43d0c0cdd5f3e497914a3e7622ad59
+          ref: ef7eaf0cb774ba657d326ad32ae43032a7b575d0
           path: audit
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/audit_home41_personal_unresolved.py
+            /tools/compare_home41_personal_database.py
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -68,7 +69,10 @@ jobs:
           $json = $report | ConvertTo-Json
           $json | Set-Content (Join-Path $env:RUNNER_TEMP 'evidence/determinism.json') -Encoding utf8NoBOM
           Write-Output $json
-          if ($expected -ne $actual) { throw 'Byte determinism failed; logical verifier succeeded' }
+          $reference = Join-Path $env:RUNNER_TEMP ('reference/' + $expected + '.sqlite')
+          python audit/tools/compare_home41_personal_database.py $reference $db (Join-Path $env:RUNNER_TEMP 'evidence/logical-comparison.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Logical comparison failed' }
+          if ($expected -ne $actual) { throw 'Byte determinism failed; full logical comparison succeeded' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
