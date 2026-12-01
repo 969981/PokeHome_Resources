@@ -5,7 +5,10 @@ on:
     paths: ['.github/workflows/home41-personal-candidate-release.yml']
   workflow_dispatch:
     inputs:
-      publish:
+          - name: Verify release downloader offline with actual package
+        shell: pwsh
+        run: python tools/verify_home41_personal_update.py (Join-Path $env:RUNNER_TEMP 'personal')
+  publish:
         description: Publish verified Candidate V0.5 prerelease (not V1.0)
         type: boolean
         default: false
@@ -28,6 +31,8 @@ jobs:
           sparse-checkout: |
             tools/install_home41_personal_core.py
             tools/verify_home41_personal_install.py
+            tools/update_home41_personal_core.py
+            tools/verify_home41_personal_update.py
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
