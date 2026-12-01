@@ -61,7 +61,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for spec in '46637711870:8c51445451fb7d0a77e8bdc6ab8678b5c6734b57' '46640509701:359c942cc8de7e5529ed0ca74d578dd7ddd240c7'; do
+          for spec in '46637711870:8c51445451fb7d0a77e8bdc6ab8678b5c6734b57' '46640646209:0b655d6944cef3f2e3f1a62ecdc7d727aeac880b'; do
             id="${spec%%:*}"
             expected="${spec#*:}"
             actual=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '[.head_sha,.head_branch,.conclusion]|join(":")')
@@ -73,6 +73,17 @@ jobs:
           run-id: 46637711870
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/personal
+      - uses: actions/download-artifact@v4
+        with:
+          name: lgs34-personal-candidate-v05
+          run-id: 46640646209
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/client-personal
+      - name: Require exact same database as full client acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmp "$RUNNER_TEMP/personal/manifest.json" "$RUNNER_TEMP/client-personal/manifest.json"
       - name: Publish immutable candidate prerelease
         shell: bash
         run: |
@@ -87,4 +98,4 @@ jobs:
             echo "::error::Release already exists; refusing overwrite"
             exit 1
           fi
-          gh release create "$tag" "$sha.sqlite" manifest.json SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "HOME 4.1.0 PersonalDataCore Candidate V0.5 (${sha:0:12})" --notes "Read-only research candidate. Resource acceptance run 46637711870; full client gate 46640509701. Unresolved raw field meanings remain candidates. SHA256: $sha"
+          gh release create "$tag" "$sha.sqlite" manifest.json SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "HOME 4.1.0 PersonalDataCore Candidate V0.5 (${sha:0:12})" --notes "Read-only research candidate. Resource acceptance run 46637711870; full client gate 46640646209. Unresolved raw field meanings remain candidates. SHA256: $sha"
