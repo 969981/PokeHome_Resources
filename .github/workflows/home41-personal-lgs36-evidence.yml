@@ -1,0 +1,78 @@
+name: HOME41 PersonalDataCore LGS36 determinism and unresolved evidence
+on:
+  workflow_dispatch:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-personal-lgs36-evidence.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evidence:
+    if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 95c8534e0f2c7aa9e3a2effb15a6a255175129d5
+          path: source
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal/
+            /tools/audit_home41_personal_data.py
+            /tools/export_home41_personal_core.py
+            /tools/verify_home41_personal_core.py
+      - uses: actions/checkout@v4
+        with:
+          ref: ecd529753b43d0c0cdd5f3e497914a3e7622ad59
+          path: audit
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/audit_home41_personal_unresolved.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: lgs33-personal-candidate-v05
+          run-id: 46637711870
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/reference
+      - name: Audit unresolved fields against accepted resource
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python audit/tools/audit_home41_personal_unresolved.py (Join-Path $env:RUNNER_TEMP 'reference') (Join-Path $env:RUNNER_TEMP 'evidence/unresolved.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Unresolved field audit failed' }
+      - name: Independently rebuild and verify native resource database
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $db = Join-Path $env:RUNNER_TEMP 'independent.sqlite'
+          python source/tools/export_home41_personal_core.py --source source/57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal --output $db
+          if ($LASTEXITCODE -ne 0) { throw 'Export failed' }
+          python source/tools/verify_home41_personal_core.py $db
+          if ($LASTEXITCODE -ne 0) { throw 'Independent verification failed' }
+          $expected = (Get-Content (Join-Path $env:RUNNER_TEMP 'reference/manifest.json') -Raw | ConvertFrom-Json).sha256
+          $actual = (Get-FileHash $db -Algorithm SHA256).Hash.ToLowerInvariant()
+          $versions = python -c 'import sys,sqlite3; print(sys.version.split()[0]+" / SQLite "+sqlite3.sqlite_version)'
+          $report = [ordered]@{os=$env:RUNNER_OS;python_sqlite=$versions;expected_sha256=$expected;actual_sha256=$actual;byte_length=(Get-Item $db).Length;identical=($expected -eq $actual)}
+          $json = $report | ConvertTo-Json
+          $json | Set-Content (Join-Path $env:RUNNER_TEMP 'evidence/determinism.json') -Encoding utf8NoBOM
+          Write-Output $json
+          if ($expected -ne $actual) { throw 'Byte determinism failed; logical verifier succeeded' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lgs36-evidence-${{ matrix.os }}
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: error
+          retention-days: 30
