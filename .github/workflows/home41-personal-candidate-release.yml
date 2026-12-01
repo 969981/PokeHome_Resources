@@ -1,0 +1,85 @@
+name: HOME41 PersonalDataCore candidate installer and permanent release
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-personal-candidate-release.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish verified Candidate V0.5 prerelease (not V1.0)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installer:
+    if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/install_home41_personal_core.py
+            tools/verify_home41_personal_install.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: lgs33-personal-candidate-v05
+          run-id: 46637711870
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/personal
+      - name: Verify actual package installation and rollback
+        shell: pwsh
+        run: python tools/verify_home41_personal_install.py (Join-Path $env:RUNNER_TEMP 'personal')
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
+    needs: installer
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Require successful full client and artifact acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          for spec in '46637711870:8c51445451fb7d0a77e8bdc6ab8678b5c6734b57' '46639067732:56a0a1b6d40383c53dec8a5b5e2e94a0fe68533d'; do
+            id="${spec%%:*}"
+            expected="${spec#*:}"
+            actual=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '[.head_sha,.head_branch,.conclusion]|join(":")')
+            test "$actual" = "$expected:4.1.0:success" || { echo "::error::Pinned acceptance not successful"; exit 1; }
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          name: lgs33-personal-candidate-v05
+          run-id: 46637711870
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/personal
+      - name: Publish immutable candidate prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/personal"
+          sha=$(jq -er '.sha256 | select(test("^[0-9a-f]{64}$"))' manifest.json)
+          test "$(jq -r '.schema + ":" + .gameVersion' manifest.json)" = 'candidate-v0.5:4.1.0'
+          test "$(sha256sum "$sha.sqlite" | cut -d' ' -f1)" = "$sha"
+          test "$(stat -c%s "$sha.sqlite")" = "$(jq -r '.byteLength' manifest.json)"
+          tag="personal-core-4.1.0-candidate-v0.5-${sha:0:12}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release already exists; refusing overwrite"
+            exit 1
+          fi
+          gh release create "$tag" "$sha.sqlite" manifest.json SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "HOME 4.1.0 PersonalDataCore Candidate V0.5 (${sha:0:12})" --notes "Read-only research candidate. Resource acceptance run 46637711870; full client gate 46639067732. Unresolved raw field meanings remain candidates. SHA256: $sha"
