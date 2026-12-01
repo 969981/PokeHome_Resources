@@ -1,0 +1,104 @@
+{
+  "version": "4.1.0",
+  "schema": "candidate-v0.5",
+  "status": "published_research_candidate",
+  "release": {
+    "id": 464966658,
+    "tag": "personal-core-4.1.0-candidate-v0.5-1ae6542b3f3f",
+    "prerelease": true,
+    "sha256": "1ae6542b3f3fac135628ad7b8f92554631c00836fe37f99fc37b410e336c2f81",
+    "bytes": 34107392
+  },
+  "acceptance": {
+    "resource": 46637711870,
+    "full_client": 46640646209,
+    "installer": 46640714475,
+    "publish": 46677467279,
+    "real_release_download": 46677886355,
+    "client_tested_sha": "584fd6202aa994a65da6ee4bb8c24b3a08d13e36",
+    "client_merge_sha": "15118eb38d37e78bf01afcd802c20c0c766a926c"
+  },
+  "unresolved": {
+    "run": 46677744679,
+    "windows_job": 142750213151,
+    "linux_job": 142750213650,
+    "za_flags": {
+      "raw23": {
+        "records": 99,
+        "base": 0,
+        "species": 89
+      },
+      "raw24": {
+        "records": 39,
+        "base": 39,
+        "species": 39
+      },
+      "shared_species": 16
+    },
+    "za_plus103": {
+      "rows": 22,
+      "species": 4,
+      "raw_flag2_nonzero": 0
+    },
+    "pla_hatch": {
+      "records": 318,
+      "physical_presence": 318,
+      "histogram": {
+        "5": 2,
+        "10": 13,
+        "15": 32,
+        "20": 141,
+        "25": 28,
+        "30": 9,
+        "35": 9,
+        "40": 43,
+        "80": 3,
+        "120": 38
+      },
+      "same_key_sibling_comparison": {
+        "1": {
+          "equal": 284,
+          "different": 0
+        },
+        "2": {
+          "equal": 164,
+          "different": 0
+        },
+        "4": {
+          "equal": 267,
+          "different": 0
+        },
+        "5": {
+          "equal": 218,
+          "different": 5
+        },
+        "7": {
+          "equal": 80,
+          "different": 1
+        }
+      }
+    },
+    "qualification": "Same-key HOME sibling comparisons, not independent native reference or consumer semantics"
+  },
+  "determinism": {
+    "linux": {
+      "python": "3.12.16",
+      "sqlite": "3.46.1",
+      "byte_equal": true
+    },
+    "windows": {
+      "python": "3.12.10",
+      "sqlite": "3.49.1",
+      "byte_equal": false,
+      "sha256": "8dc44f6a82832be37b724d7918e9d6b81c400df2ce5c82c1125a02aa97a84aff",
+      "independent_verifier": "pass"
+    },
+    "full_comparison_run": 46678073376,
+    "full_comparison": "pending"
+  },
+  "limitations": [
+    "Not a legality authority or V1.0.",
+    "Native Tauri packaging and actual GUI remain unverified.",
+    "Original consumer identities remain unresolved."
+  ]
+}
