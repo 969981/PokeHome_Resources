@@ -1,0 +1,91 @@
+name: HOME41 PersonalDataCore LGS33 shared resource acceptance
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-personal-resource-lgs33.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 95c8534e0f2c7aa9e3a2effb15a6a255175129d5
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal/
+            /tools/audit_home41_personal_data.py
+            /tools/export_home41_personal_core.py
+            /tools/verify_home41_personal_core.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and independently verify resource
+        run: |
+          mkdir -p "$RUNNER_TEMP/personal"
+          python tools/export_home41_personal_core.py --source 57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal --output "$RUNNER_TEMP/personal/PersonalDataCore.sqlite"
+          python tools/verify_home41_personal_core.py "$RUNNER_TEMP/personal/PersonalDataCore.sqlite"
+          cd "$RUNNER_TEMP/personal"
+          sha256sum PersonalDataCore.sqlite > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lgs33-personal-candidate-v05
+          path: ${{ runner.temp }}/personal/
+          if-no-files-found: error
+          retention-days: 14
+  verify:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: lgs33-personal-candidate-v05
+          path: ${{ runner.temp }}/personal
+      - uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: e8fc08c01446f6b796f018582a7d6484533c6066
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /HomeLive.Core/Research/PersonalDataCatalog.cs
+            /HomeLive.Core/Research/PersonalDataResourceService.cs
+            /tools/PersonalDataCatalogSmoke/
+          path: target
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify downloaded artifact and run isolated shared service
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git -C target rev-parse HEAD) -ne 'e8fc08c01446f6b796f018582a7d6484533c6066') { throw 'Unexpected private revision' }
+          $db = Join-Path $env:RUNNER_TEMP 'personal/PersonalDataCore.sqlite'
+          $expected = ((Get-Content (Join-Path $env:RUNNER_TEMP 'personal/SHA256SUMS') -Raw).Trim() -split '\s+')[0]
+          $before = (Get-FileHash $db -Algorithm SHA256).Hash
+          if ($before -ine $expected) { throw 'Downloaded resource SHA256 mismatch' }
+          $log = Join-Path $env:RUNNER_TEMP 'private-smoke.log'
+          dotnet run --project target/tools/PersonalDataCatalogSmoke/PersonalDataCatalogSmoke.csproj -c Release -- $db *> $log
+          if ($LASTEXITCODE -ne 0) { throw 'CSharp smoke failed; private logs suppressed' }
+          if (-not (Select-String -Path $log -Pattern '^10/10 read-only C# queries PASS$' -Quiet)) { throw 'Catalog marker missing' }
+          if (-not (Select-String -Path $log -Pattern '^12/12 shared resource smoke PASS$' -Quiet)) { throw 'Shared service marker missing' }
+          if ((Get-FileHash $db -Algorithm SHA256).Hash -ne $before) { throw 'Downloaded database changed' }
+          Write-Output 'Downloaded artifact SHA256 PASS; catalog 10/10; shared resource 12/12; database unchanged PASS'
+      - name: Remove private workspace and logs
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item target -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $env:RUNNER_TEMP 'private-smoke.log') -Force -ErrorAction SilentlyContinue
