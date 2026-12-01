@@ -78,7 +78,11 @@ jobs:
           function Invoke-Private([string]$stage, [string]$exe, [string[]]$arguments) {
             $log = Join-Path $env:RUNNER_TEMP ("lgs34-" + $stage + ".log")
             & $exe @arguments *> $log
-            if ($LASTEXITCODE -ne 0) { throw "$stage failed (private output suppressed)" }
+            if ($LASTEXITCODE -ne 0) {
+              $codes = [regex]::Matches((Get-Content $log -Raw), '\b(?:error|warning)\s+((?:CS|MSB|NU|NETSDK)\d+)\b') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+              Write-Output ("Diagnostic codes: " + ($codes -join ', '))
+              throw "$stage failed (private output suppressed)"
+            }
             Write-Output "$stage PASS"
           }
           Invoke-Private 'core-build' 'dotnet' @('build','HomeLive.Core/HomeLive.Core.csproj','-c','Release','--nologo','-warnaserror')
