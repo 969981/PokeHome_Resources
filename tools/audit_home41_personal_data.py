@@ -7,10 +7,22 @@ def parse(data):
     def read(fmt,p):
         if p<0 or p+s.calcsize(fmt)>len(data): raise ValueError("out of bounds")
         return s.unpack_from(fmt,data,p)[0]
-    def field(t,i,n):
+    def table(t):
         v=t-read("<i",t); size=read("<H",v); obj=read("<H",v+2)
         if size<4 or size%2 or v+size>len(data) or obj<4 or t+obj>len(data):
             raise ValueError("invalid table")
+        return v,size,obj
+    def present(t):
+        v,size,obj=table(t)
+        ids=[]
+        for i in range((size-4)//2):
+            x=read("<H",v+4+2*i)
+            if x:
+                if x<4 or x>=obj:raise ValueError("invalid field offset")
+                ids.append(i)
+        return ids
+    def field(t,i,n):
+        v,size,obj=table(t)
         if 4+2*i+2>size:return None
         x=read("<H",v+4+2*i)
         if not x:return None
@@ -37,7 +49,10 @@ def parse(data):
     rows=[]
     for t in vector(root,0):
         d={i:scalar(t,i,2 if i in (0,1,5,6,7,17,18) else 1) for i in range(21)}
-        d[21]=[tuple(scalar(c,i,2) for i in range(3)) for c in vector(t,21)]
+        children=vector(t,21)
+        d[21]=[tuple(scalar(c,i,2) for i in range(3)) for c in children]
+        d["present_fields"]=present(t)
+        d["child_present_fields"]=[present(c) for c in children]
         rows.append(d)
     return rows
 
@@ -60,16 +75,21 @@ def selftest():
     put("<iHHI",88,52,25,1,8)
     put("<II",104,1,28)
     put("<5H",120,10,10,4,6,8);put("<iHHH",136,16,33,5,9)
-    assert parse(b)[0][0]==25 and parse(b)[0][1]==1 and parse(b)[0][21]==[(33,5,9)]
+    d=parse(b)[0];assert d[0]==25 and d[1]==1 and d[21]==[(33,5,9)]
+    assert d["present_fields"]==[0,1,21] and d["child_present_fields"]==[[0,1,2]]
     c=b[:];s.pack_into("<H",c,82,0);assert parse(c)[0][21]==[]
+    c=b[:];s.pack_into("<H",c,94,0);d=parse(c)[0];assert d[1]==0 and 1 in d["present_fields"]
+    c=b[:];s.pack_into("<H",c,42,0);d=parse(c)[0];assert d[1]==0 and 1 not in d["present_fields"]
+    c=b[:];s.pack_into("<H",c,120,12);s.pack_into("<H",c,130,4);assert parse(c)[0]["child_present_fields"]==[[0,1,2,3]]
     bad=[b[:140]]
     for p,v in [(0,0xffffffff),(24,0xffffffff),(108,0xffffffff)]:
         c=bytearray(b);s.pack_into("<I",c,p,v);bad.append(c)
+    c=b[:];s.pack_into("<H",c,120,12);s.pack_into("<H",c,130,65535);bad.append(c)
     for c in bad:
         try:parse(c)
         except ValueError:pass
         else:raise AssertionError("bad input accepted")
-    print("6/6 synthetic structural checks passed")
+    print("11/11 synthetic structural checks passed")
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--source",type=pathlib.Path,required=True)
@@ -78,7 +98,7 @@ def main():
     selftest()
     out=args.output
     out.mkdir(parents=True,exist_ok=True)
-    report={"version":"4.1.0","schema":"candidate-v0.3","synthetic_checks":6,"resources":[]}
+    report={"version":"4.1.0","schema":"candidate-v0.4","synthetic_checks":11,"resources":[]}
     all_rows=[]
     for mode,prefix,size,sha in MANIFEST:
         name=prefix+"_personal_total.perbin"
@@ -103,6 +123,10 @@ def main():
                 type_candidate_values=[sorted(set(d[i] for d in rows)) for i in (3,4)],
                 growth_values=sorted(set(d[15] for d in rows)),
                 field_value_ranges={str(i):[min(d[i] for d in rows),max(d[i] for d in rows)] for i in range(21)},
+                present_counts={str(i):sum(i in d["present_fields"] for d in rows) for i in range(22)},
+                explicit_zero_counts={str(i):sum(i in d["present_fields"] and d[i]==0 for d in rows) for i in range(21)},
+                extra_parent_fields=sorted({i for d in rows for i in d["present_fields"] if i>21}),
+                extra_child_fields=sorted({i for d in rows for p in d["child_present_fields"] for i in p if i>2}),
                 status="decoded")
             # Preserve ordinal and duplicate records. Do not silently select a winner.
             all_rows.extend((mode,ordinal,d) for ordinal,d in enumerate(rows))
@@ -114,7 +138,8 @@ def main():
     report["total_nested_records"]=sum(len(d[21]) for _,_,d in all_rows)
     report["duplicate_key_count"]=sum(len(e.get("duplicate_keys",[])) for e in report["resources"])
     report["semantic_validation"]="not_performed"
-    report["status"]="pass_structural" if report["decoded_files"]==7 and not report["duplicate_key_count"] else "requires_review"
+    report["schema_coverage"]="requires_review" if any(e.get("extra_parent_fields") or e.get("extra_child_fields") for e in report["resources"]) else ("no_extra_present_fields_observed" if report["decoded_files"]==7 else "incomplete")
+    report["status"]="pass_structural" if report["decoded_files"]==7 and not report["duplicate_key_count"] and report["schema_coverage"]=="no_extra_present_fields_observed" else "requires_review"
     dbpath=out/"personal_candidates.sqlite"
     if dbpath.exists():dbpath.unlink()
     with sqlite3.connect(dbpath) as db:
@@ -122,9 +147,15 @@ def main():
         db.execute("CREATE TABLE personal(mode INTEGER NOT NULL, ordinal INTEGER NOT NULL, "+cols+", PRIMARY KEY(mode,ordinal))")
         db.execute("CREATE INDEX personal_species_form ON personal(mode,f00,f01)")
         db.execute("CREATE TABLE nested(mode INTEGER NOT NULL, ordinal INTEGER NOT NULL, child_ordinal INTEGER NOT NULL, f00 INTEGER NOT NULL, f01 INTEGER NOT NULL, f02 INTEGER NOT NULL, PRIMARY KEY(mode,ordinal,child_ordinal), FOREIGN KEY(mode,ordinal) REFERENCES personal(mode,ordinal))")
+        db.execute("CREATE TABLE personal_presence(mode INTEGER NOT NULL, ordinal INTEGER NOT NULL, field_id INTEGER NOT NULL, PRIMARY KEY(mode,ordinal,field_id), FOREIGN KEY(mode,ordinal) REFERENCES personal(mode,ordinal))")
+        db.execute("CREATE TABLE nested_presence(mode INTEGER NOT NULL, ordinal INTEGER NOT NULL, child_ordinal INTEGER NOT NULL, field_id INTEGER NOT NULL, PRIMARY KEY(mode,ordinal,child_ordinal,field_id), FOREIGN KEY(mode,ordinal,child_ordinal) REFERENCES nested(mode,ordinal,child_ordinal))")
         db.execute("PRAGMA foreign_keys=ON")
         db.executemany("INSERT INTO personal VALUES("+",".join("?" for _ in range(23))+")",((m,o,*(d[i] for i in range(21))) for m,o,d in all_rows))
         db.executemany("INSERT INTO nested VALUES(?,?,?,?,?,?)",((m,o,j,*c) for m,o,d in all_rows for j,c in enumerate(d[21])))
+        db.executemany("INSERT INTO personal_presence VALUES(?,?,?)",((m,o,i) for m,o,d in all_rows for i in d["present_fields"]))
+        db.executemany("INSERT INTO nested_presence VALUES(?,?,?,?)",((m,o,j,i) for m,o,d in all_rows for j,p in enumerate(d["child_present_fields"]) for i in p))
+        assert db.execute("SELECT count(*) FROM personal_presence").fetchone()[0]==sum(len(d["present_fields"]) for _,_,d in all_rows)
+        assert db.execute("SELECT count(*) FROM nested_presence").fetchone()[0]==sum(len(p) for _,_,d in all_rows for p in d["child_present_fields"])
         assert db.execute("SELECT count(*) FROM personal").fetchone()[0]==report["total_records"]
         assert db.execute("SELECT count(*) FROM nested").fetchone()[0]==report["total_nested_records"]
         assert db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
