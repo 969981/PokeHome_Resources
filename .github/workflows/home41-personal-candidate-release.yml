@@ -5,10 +5,7 @@ on:
     paths: ['.github/workflows/home41-personal-candidate-release.yml']
   workflow_dispatch:
     inputs:
-          - name: Verify release downloader offline with actual package
-        shell: pwsh
-        run: python tools/verify_home41_personal_update.py (Join-Path $env:RUNNER_TEMP 'personal')
-  publish:
+      publish:
         description: Publish verified Candidate V0.5 prerelease (not V1.0)
         type: boolean
         default: false
@@ -46,6 +43,9 @@ jobs:
       - name: Verify actual package installation and rollback
         shell: pwsh
         run: python tools/verify_home41_personal_install.py (Join-Path $env:RUNNER_TEMP 'personal')
+      - name: Verify release downloader offline with actual package
+        shell: pwsh
+        run: python tools/verify_home41_personal_update.py (Join-Path $env:RUNNER_TEMP 'personal')
   publish:
     if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
     needs: installer
@@ -61,7 +61,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for spec in '46637711870:8c51445451fb7d0a77e8bdc6ab8678b5c6734b57' '46639067732:56a0a1b6d40383c53dec8a5b5e2e94a0fe68533d'; do
+          for spec in '46637711870:8c51445451fb7d0a77e8bdc6ab8678b5c6734b57' '46640509701:359c942cc8de7e5529ed0ca74d578dd7ddd240c7'; do
             id="${spec%%:*}"
             expected="${spec#*:}"
             actual=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '[.head_sha,.head_branch,.conclusion]|join(":")')
@@ -87,4 +87,4 @@ jobs:
             echo "::error::Release already exists; refusing overwrite"
             exit 1
           fi
-          gh release create "$tag" "$sha.sqlite" manifest.json SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "HOME 4.1.0 PersonalDataCore Candidate V0.5 (${sha:0:12})" --notes "Read-only research candidate. Resource acceptance run 46637711870; full client gate 46639067732. Unresolved raw field meanings remain candidates. SHA256: $sha"
+          gh release create "$tag" "$sha.sqlite" manifest.json SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "HOME 4.1.0 PersonalDataCore Candidate V0.5 (${sha:0:12})" --notes "Read-only research candidate. Resource acceptance run 46637711870; full client gate 46640509701. Unresolved raw field meanings remain candidates. SHA256: $sha"
