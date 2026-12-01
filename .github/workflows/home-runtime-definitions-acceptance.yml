@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 506fa931b8e03fe83018f5eec44cdd00d2bd33aa
+  TARGET_SHA: e15949be4276c56ee1754933da02c503f4ebe8a4
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -86,6 +86,7 @@ jobs:
           Invoke-PrivateStage 'elf-fingerprint-self-test' { python scripts/runtime/elf_function_fingerprints.py --self-test }
           Invoke-PrivateStage 'native-upgrade-self-test' { python scripts/runtime/native_upgrade_candidates.py --self-test }
           Invoke-PrivateStage 'native-upgrade-relations-self-test' { python scripts/runtime/native_upgrade_relations.py }
+          Invoke-PrivateStage 'native-upgrade-audit-self-test' { python scripts/runtime/native_upgrade_audit.py }
           Invoke-PrivateStage 'native-upgrade-relations-real-control' {
             $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
             $manifest = Join-Path $temp 'native-control-manifest.json'
@@ -94,7 +95,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Control manifest generation failed' }
             python scripts/runtime/native_upgrade_candidates.py --elf $elf --manifest $manifest --old-elf $elf --old-manifest $manifest --output $report
             if ($LASTEXITCODE -ne 0) { throw 'Native reciprocal control failed' }
-            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); f=d['matches']; r=d['relations']; assert len(f)==len(r['reciprocal'])==23; exact=[x for x in f if x['status']=='exact-candidate']; assert len(exact)==19; assert all(x['old_rva']==x['candidates'][0]['rva'] for x in exact); assert all(x['old_rva']==x['target_rva'] for x in r['reciprocal'] if x['status']=='reciprocal-candidate'); assert r['approval']=='none'" $report
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); f=d['matches']; r=d['relations']; assert len(f)==len(r['reciprocal'])==23; exact=[x for x in f if x['status']=='exact-candidate']; assert len(exact)==19; assert all(x['old_rva']==x['candidates'][0]['rva'] for x in exact); assert all(x['old_rva']==x['target_rva'] for x in r['reciprocal'] if x['status']=='reciprocal-candidate'); assert r['approval']=='none'; assert not d['operand_deltas']; assert isinstance(d['conflict_components'],list)" $report
           }
           Invoke-PrivateStage 'native-upgrade-dependencies' { python -m pip install pyelftools==0.32 }
           Invoke-PrivateStage 'native-upgrade-cfi-callgraph' {
