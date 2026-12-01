@@ -3,7 +3,7 @@
 import argparse, collections, hashlib, json, pathlib, sqlite3, sys
 import struct as s
 
-def parse(data):
+def parse(data, mode=None):
     def read(fmt,p):
         if p<0 or p+s.calcsize(fmt)>len(data): raise ValueError("out of bounds")
         return s.unpack_from(fmt,data,p)[0]
@@ -50,7 +50,16 @@ def parse(data):
     for t in vector(root,0):
         d={i:scalar(t,i,2 if i in (0,1,5,6,7,17,18) else 1) for i in range(21)}
         children=vector(t,21)
-        d[21]=[tuple(scalar(c,i,2) for i in range(3)) for c in children]
+        if mode is None:
+            # Historical structural audit; retain its original synthetic contract.
+            widths=(2,2,2)
+        else:
+            if mode not in (0,1,2,3,4,5,7): raise ValueError("unknown mode")
+            widths=(2,1,1) if mode==3 else (1,2,1)
+            if mode in (5,7):
+                for i in (22,23,24):
+                    d[i]=scalar(t,i,2 if mode==5 or i==22 else 1)
+        d[21]=[tuple(scalar(c,i,widths[i]) for i in range(3)) for c in children]
         d["present_fields"]=present(t)
         d["child_present_fields"]=[present(c) for c in children]
         rows.append(d)
