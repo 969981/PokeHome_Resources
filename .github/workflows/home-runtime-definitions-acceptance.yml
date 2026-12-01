@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 8f97f71324a5050c156f0e122099e187ea0dc024
+  TARGET_SHA: 9f8f1c44e01c38f2a5093a6089767e454ca7bd5d
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -30,6 +30,16 @@ jobs:
           token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
           persist-credentials: false
           path: target
+      - name: Checkout pinned private inventory baseline
+        uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: d6fa17131b99c193b408beaaf755b2c7c2c0353a
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          persist-credentials: false
+          path: inventory-baseline
+          sparse-checkout: docs/devlog/ci/runtime-definitions-46608017023-1/upgrade-upgrade_checklist.json
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -69,7 +79,8 @@ jobs:
           Invoke-PrivateStage 'audit-self-test' { python scripts/runtime/audit_runtime_definitions.py --self-test }
           Invoke-PrivateStage 'runtime-address-audit' { python scripts/runtime/audit_runtime_definitions.py --check --output $audit }
           Invoke-PrivateStage 'upgrade-inventory-self-test' { python scripts/runtime/build_upgrade_inventory.py --self-test }
-          Invoke-PrivateStage 'upgrade-evidence-inventory' { python scripts/runtime/build_upgrade_inventory.py --check --output $audit }
+          $baseline = Join-Path $env:GITHUB_WORKSPACE 'inventory-baseline/docs/devlog/ci/runtime-definitions-46608017023-1/upgrade-upgrade_checklist.json'
+          Invoke-PrivateStage 'upgrade-evidence-inventory' { python scripts/runtime/build_upgrade_inventory.py --check --output $audit --baseline $baseline }
           if (Test-Path (Join-Path $audit 'summary.json')) {
             $summary = Get-Content -Raw (Join-Path $audit 'summary.json') | ConvertFrom-Json
             foreach ($name in @('source_files','definitions','references','candidates','duplicate_value_candidates','violations')) {
@@ -147,7 +158,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json')) {
+            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
