@@ -32,9 +32,11 @@
     "workflow_commit": "6efb13de1d52f5d97e444b770d51f7cf4d741253",
     "run": 46635999218,
     "job": 142602532811,
-    "status": "in_progress",
-    "conclusion": null,
-    "smoke_verified": false
+    "status": "completed",
+    "conclusion": "success",
+    "smoke_verified": true,
+    "queries_passed": 10,
+    "database_unchanged": true
   },
   "limitations": [
     "Read-only verification executed on CI-generated database, not independently downloaded archive.",
