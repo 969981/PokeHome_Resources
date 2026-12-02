@@ -1,0 +1,130 @@
+name: HOME 4.1.0 LGS76 constructor and VPtr evidence
+
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-personal-lgs76-vptr.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf
+            derived/4.1.0/PersonalDataCore/lgs72_registry_registration_descriptor_evidence.json
+          sparse-checkout-cone-mode: false
+      - name: Install pinned independent disassembler
+        run: python -m pip install capstone==5.0.6 pyelftools==0.32
+      - name: Verify ELF and collect independent evidence
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, json, struct
+          from pathlib import Path
+          from collections import defaultdict
+          from elftools.elf.elffile import ELFFile
+          from capstone import Cs, CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN
+          from capstone.arm64_const import ARM64_OP_IMM
+          p=Path('57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf')
+          data=p.read_bytes()
+          assert len(data)==8261352, len(data)
+          assert hashlib.sha1(('blob %d\0'%len(data)).encode()+data).hexdigest()=='1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28'
+          baseline=json.loads(Path('derived/4.1.0/PersonalDataCore/lgs72_registry_registration_descriptor_evidence.json').read_text())
+          sites=[int(x,16) for x in baseline['collection']['end_write_sites']]
+          assert len(set(sites))==10
+          hx=lambda x: hex(x)
+          with p.open('rb') as f:
+              elf=ELFFile(f)
+              assert elf['e_machine']=='EM_AARCH64'
+              segs=[(int(s['p_vaddr']),int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_LOAD' and s['p_flags']&1]
+          def read(va,n):
+              for v,o,l in segs:
+                  if v<=va and va+n<=v+l:
+                      return data[o+va-v:o+va-v+n]
+              raise ValueError('not executable file-backed VA '+hx(va))
+          md=Cs(CS_ARCH_ARM64,CS_MODE_LITTLE_ENDIAN)
+          md.detail=True
+          def direct_target(w,pc):
+              if w&0xfc000000!=0x94000000:
+                  return None
+              imm=w&0x03ffffff
+              if imm&0x02000000: imm-=0x04000000
+              return pc+(imm<<2)
+          calls=defaultdict(list)
+          for va,off,size in segs:
+              for i,(w,) in enumerate(struct.iter_unpack('<I',data[off:off+size-size%4])):
+                  pc=va+4*i
+                  t=direct_target(w,pc)
+                  if t is not None: calls[t].append(pc)
+          def window(start,end):
+              out=[]
+              for pc in range(start,end,4):
+                  raw=read(pc,4)
+                  ins=next(md.disasm(raw,pc),None)
+                  row={'va':hx(pc),'word':hx(int.from_bytes(raw,'little'))}
+                  if ins:
+                      row.update(mnemonic=ins.mnemonic,operands=ins.op_str)
+                      t=direct_target(int.from_bytes(raw,'little'),pc)
+                      if t is not None:
+                          assert ins.mnemonic=='bl' and ins.operands[0].type==ARM64_OP_IMM and ins.operands[0].imm==t
+                          row['direct_target']=hx(t)
+                  else: row['undecoded']=True
+                  out.append(row)
+              return out
+          # Include non-executable mapped bytes for GOT and vtable reads.
+          with p.open('rb') as f:
+              elf=ELFFile(f)
+              allsegs=[(int(s['p_vaddr']),int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_LOAD']
+              relr_sections=[(s.name,s.data()) for s in elf.iter_sections() if s.name=='.relr.dyn' or str(s['sh_type'])=='SHT_RELR']
+          def qword(va):
+              for v,o,l in allsegs:
+                  if v<=va and va+8<=v+l:
+                      return int.from_bytes(data[o+va-v:o+va-v+8],'little')
+              return None
+          relr=set()
+          for name,raw in relr_sections:
+              cursor=0
+              for (w,) in struct.iter_unpack('<Q',raw):
+                  if not w&1:
+                      relr.add(w)
+                      cursor=w+8
+                  else:
+                      for bit in range(1,64):
+                          if w&(1<<bit): relr.add(cursor+(bit-1)*8)
+                      cursor+=63*8
+          print('RELR section names',[x[0] for x in relr_sections],'decoded count',len(relr))
+          ctors=[(1,0x1d9538,0x1d9614),(2,0x1d4bc4,0x1d4dc4),(3,0x1e21bc,0x1e23bc),(4,0x1da18c,0x1da288),(5,0x1e36c4,0x1e38c4),(6,0x1e7cf0,0x1e7ef0),(7,0x1d5fd0,0x1d61d0),(8,0x1eb664,0x1eb864),(9,0x1ec5c8,0x1ec7c8),(10,0x1ed690,0x1ed890)]
+          def table_candidate(va):
+              if va is None: return None
+              return {'va':hx(va),'slots':[{'offset':i*8,'storage_va':hx(va+i*8),'raw':hx(qword(va+i*8)) if qword(va+i*8) is not None else None,'relr':va+i*8 in relr,'raw_exec_target':any(v<=qword(va+i*8)<v+n for v,o,n in segs) if qword(va+i*8) is not None else False} for i in range(8)]}
+          inline=[]
+          for n,got in [(1,0x7a2780),(4,0x7a26a0)]:
+              base=qword(got)
+              row={'path':n,'got':hx(got),'raw_base':hx(base) if base is not None else None,'got_relr':got in relr,'vptr_candidates':{hx(off):table_candidate(base+delta) if base else None for off,delta in [(0,0x10),(0x48,0x90),(0x50,0xd0)]}}
+              inline.append(row)
+              print('INLINE TABLE',json.dumps(row))
+          out=[]
+          for n,start,end in ctors:
+              rows=window(start,end)
+              # Bounded constructor prefix only. No claim of complete function coverage.
+              print('CONSTRUCTOR PREFIX',n,hx(start))
+              for r in rows: print(r['va'],r.get('mnemonic','?'),r.get('operands',''))
+              out.append({'path':n,'entry':hx(start),'end_exclusive':hx(end),'instructions':rows,'direct_calls':[r for r in rows if 'direct_target' in r]})
+          for start,end in [(0x1f95a0,0x1f97a0),(0x1f2760,0x1f2814),(0x1d29c4,0x1d2a48)]:
+              print('HELPER PREFIX',hx(start))
+              for r in window(start,end): print(r['va'],r.get('mnemonic','?'),r.get('operands',''))
+          report={'stage':'LGS76','source_git_blob':'1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28','source_sha256':hashlib.sha256(data).hexdigest(),'relr_count':len(relr),'inline_tables':inline,'constructor_prefixes':out,'scope':'raw relocated pointer candidates and bounded prefixes, not final dynamic VPtr proof','validation':{'runtime':False,'production_schema_modified':False}}
+          Path('lgs76_registry_vptr_evidence.json').write_text(json.dumps(report,indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lgs76-registry-vptr-evidence
+          path: lgs76_registry_vptr_evidence.json
+          if-no-files-found: error
