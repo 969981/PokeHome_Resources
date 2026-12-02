@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: true
 env:
-  TARGET_SHA: 9d7b6ead8d17d2ec5e16757e77746ba0443dc8bb
+  TARGET_SHA: a926321fc2cca0cb3ac752b44c5bf38f5d0e2e58
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -305,6 +305,13 @@ jobs:
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['geometry_agreement'] and len(d['membership_receiver_roles'])==4 and d['membership_transfer_windows']==13; assert len(d['rows'])==5 and all(r['status']=='unchanged-candidate' and r['approval']=='requires-independent-review' for r in d['rows']); assert d['rows'][-1]['candidate_value']==0x298 and d['rows'][-1]['kind']=='derived-baseline-coordinate-conversion'; assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Store geometry definition control mismatch' }
           }
+          Invoke-PrivateStage 'native-upgrade-membership-mapped-control' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $db = Join-Path $audit 'native-upgrade-fingerprints.sqlite'
+            $out = Join-Path $audit 'native-upgrade-membership-mapped.json'
+            python -c "import sys,pathlib,json; sys.path.insert(0,'scripts/runtime'); from native_upgrade_fingerprint_db import compare_databases; from native_upgrade_pipeline import mutual_anchors; from native_upgrade_store_membership import run; from native_upgrade_proposal import load; db=pathlib.Path(sys.argv[2]); d=compare_databases(db,db); e=load(pathlib.Path(sys.argv[3])); a=mutual_anchors(d['matches'],d['matches']); p={'old_elf_sha256':d['old_elf_sha256'],'new_elf_sha256':d['new_elf_sha256'],'approval':'none','reciprocal':[{'old_rva':k,'target_rva':v,'status':'reciprocal-candidate'} for k,v in a.items()]}; r=run(pathlib.Path(sys.argv[1]).read_bytes(),db,e,p); assert r['membership_rva']==0x2028c4 and r['getter_group_valid'] and r['roles_with_local_transfer']==4; assert sum(len(x['windows']) for x in r['rows'])==13; pathlib.Path(sys.argv[4]).write_text(json.dumps(r,indent=2),encoding='utf-8'); print(json.dumps({'roles':r['roles_with_local_transfer'],'getter_group_valid':r['getter_group_valid'],'approval':r['approval']}))" $elf $db (Join-Path $audit 'native-upgrade-store-evidence.json') $out
+            if ($LASTEXITCODE -ne 0) { throw 'Mapped membership same-build control failed' }
+          }
           if ($script:failed) { exit 1 }
       - name: Preserve audit and bounded diagnostics privately
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
@@ -326,7 +333,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json','native-upgrade-holder-migration.json','native-upgrade-structural-proposal.json','native-upgrade-store-chain-migration.json','native-upgrade-store-call-paths.json','native-upgrade-holder-context.json','native-upgrade-store-transfer.json','native-upgrade-store-membership.json','native-upgrade-linked-geometry.json','native-upgrade-linked-helpers.json','native-upgrade-store-geometry-review.json')) {
+            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json','native-upgrade-holder-migration.json','native-upgrade-structural-proposal.json','native-upgrade-store-chain-migration.json','native-upgrade-store-call-paths.json','native-upgrade-holder-context.json','native-upgrade-store-transfer.json','native-upgrade-store-membership.json','native-upgrade-linked-geometry.json','native-upgrade-linked-helpers.json','native-upgrade-store-geometry-review.json','native-upgrade-membership-mapped.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
