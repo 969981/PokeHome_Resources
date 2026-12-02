@@ -1,0 +1,1834 @@
+{
+  "stage": "LGS79",
+  "source": {
+    "run": 46825985066,
+    "job": 143271048703,
+    "commit": "6718234561cc8e76f492054c36f130a2496282b6"
+  },
+  "relr_count": 27112,
+  "table_count": 31,
+  "verified_contiguous_slot_count": 245,
+  "offset_to_top_matches": true,
+  "paths": [
+    {
+      "path": 1,
+      "base": "0x77b968",
+      "got_relr": true,
+      "tables": [
+        {
+          "object_offset": "0x0",
+          "vptr": "0x77b978",
+          "header_offset_to_top_raw": "0x0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77b978",
+              "target": "0x101fc",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77b980",
+              "target": "0x1e0b44",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77b988",
+              "target": "0x1029c",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77b990",
+              "target": "0x102b8",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77b998",
+              "target": "0x10310",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77b9a0",
+              "target": "0x10360",
+              "relr": true
+            },
+            {
+              "slot": 6,
+              "storage": "0x77b9a8",
+              "target": "0x1e0b94",
+              "relr": true
+            },
+            {
+              "slot": 7,
+              "storage": "0x77b9b0",
+              "target": "0x1de1d0",
+              "relr": true
+            },
+            {
+              "slot": 8,
+              "storage": "0x77b9b8",
+              "target": "0x1de950",
+              "relr": true
+            },
+            {
+              "slot": 9,
+              "storage": "0x77b9c0",
+              "target": "0x1dfc20",
+              "relr": true
+            },
+            {
+              "slot": 10,
+              "storage": "0x77b9c8",
+              "target": "0x1c76d4",
+              "relr": true
+            },
+            {
+              "slot": 11,
+              "storage": "0x77b9d0",
+              "target": "0x1e0180",
+              "relr": true
+            },
+            {
+              "slot": 12,
+              "storage": "0x77b9d8",
+              "target": "0x1e0b98",
+              "relr": true
+            },
+            {
+              "slot": 13,
+              "storage": "0x77b9e0",
+              "target": "0x1e0ba4",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x48",
+          "vptr": "0x77b9f8",
+          "header_offset_to_top_raw": "0xffffffffffffffb8",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77b9f8",
+              "target": "0x1e0bb0",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77ba00",
+              "target": "0x1e0c00",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77ba08",
+              "target": "0x10440",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77ba10",
+              "target": "0x10490",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77ba18",
+              "target": "0x104c8",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77ba20",
+              "target": "0x1e0c50",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x50",
+          "vptr": "0x77ba38",
+          "header_offset_to_top_raw": "0xffffffffffffffb0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77ba38",
+              "target": "0x1e0c54",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77ba40",
+              "target": "0x1e0c58",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77ba48",
+              "target": "0x1e0ca8",
+              "relr": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": 2,
+      "base": "0x77b520",
+      "got_relr": true,
+      "tables": [
+        {
+          "object_offset": "0x0",
+          "vptr": "0x77b530",
+          "header_offset_to_top_raw": "0x0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77b530",
+              "target": "0x101fc",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77b538",
+              "target": "0x1d4f4c",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77b540",
+              "target": "0x1029c",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77b548",
+              "target": "0x102b8",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77b550",
+              "target": "0x10310",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77b558",
+              "target": "0x10360",
+              "relr": true
+            },
+            {
+              "slot": 6,
+              "storage": "0x77b560",
+              "target": "0x1d4f9c",
+              "relr": true
+            },
+            {
+              "slot": 7,
+              "storage": "0x77b568",
+              "target": "0x1d4c30",
+              "relr": true
+            },
+            {
+              "slot": 8,
+              "storage": "0x77b570",
+              "target": "0x1d4dec",
+              "relr": true
+            },
+            {
+              "slot": 9,
+              "storage": "0x77b578",
+              "target": "0x1d4d6c",
+              "relr": true
+            },
+            {
+              "slot": 10,
+              "storage": "0x77b580",
+              "target": "0x1c76d4",
+              "relr": true
+            },
+            {
+              "slot": 11,
+              "storage": "0x77b588",
+              "target": "0x1c76d8",
+              "relr": true
+            },
+            {
+              "slot": 12,
+              "storage": "0x77b590",
+              "target": "0x1c76dc",
+              "relr": true
+            },
+            {
+              "slot": 13,
+              "storage": "0x77b598",
+              "target": "0x1c76e8",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x48",
+          "vptr": "0x77b5b0",
+          "header_offset_to_top_raw": "0xffffffffffffffb8",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77b5b0",
+              "target": "0x1d4fa0",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77b5b8",
+              "target": "0x1d4ff0",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77b5c0",
+              "target": "0x10440",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77b5c8",
+              "target": "0x10490",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77b5d0",
+              "target": "0x104c8",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77b5d8",
+              "target": "0x1d5040",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x50",
+          "vptr": "0x77b5f0",
+          "header_offset_to_top_raw": "0xffffffffffffffb0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77b5f0",
+              "target": "0x1d5044",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77b5f8",
+              "target": "0x1d5048",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77b600",
+              "target": "0x1d5098",
+              "relr": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": 3,
+      "base": "0x77ba50",
+      "got_relr": null,
+      "tables": [
+        {
+          "object_offset": "0x0",
+          "vptr": "0x77ba60",
+          "header_offset_to_top_raw": "0x0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77ba60",
+              "target": "0x1e2aec",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77ba68",
+              "target": "0x1e2588",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77ba70",
+              "target": "0x1e25d8",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77ba78",
+              "target": "0x102b8",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77ba80",
+              "target": "0x1e2600",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77ba88",
+              "target": "0x1e2650",
+              "relr": true
+            },
+            {
+              "slot": 6,
+              "storage": "0x77ba90",
+              "target": "0x1e2688",
+              "relr": true
+            },
+            {
+              "slot": 7,
+              "storage": "0x77ba98",
+              "target": "0x1e2220",
+              "relr": true
+            },
+            {
+              "slot": 8,
+              "storage": "0x77baa0",
+              "target": "0x1e228c",
+              "relr": true
+            },
+            {
+              "slot": 9,
+              "storage": "0x77baa8",
+              "target": "0x1e2504",
+              "relr": true
+            },
+            {
+              "slot": 10,
+              "storage": "0x77bab0",
+              "target": "0x1c76d4",
+              "relr": true
+            },
+            {
+              "slot": 11,
+              "storage": "0x77bab8",
+              "target": "0x1c76d8",
+              "relr": true
+            },
+            {
+              "slot": 12,
+              "storage": "0x77bac0",
+              "target": "0x1c76dc",
+              "relr": true
+            },
+            {
+              "slot": 13,
+              "storage": "0x77bac8",
+              "target": "0x1c76e8",
+              "relr": true
+            },
+            {
+              "slot": 14,
+              "storage": "0x77bad0",
+              "target": "0x1e2508",
+              "relr": true
+            },
+            {
+              "slot": 15,
+              "storage": "0x77bad8",
+              "target": "0x1e2518",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x48",
+          "vptr": "0x77bb20",
+          "header_offset_to_top_raw": "0xffffffffffffffb8",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77bb20",
+              "target": "0x1e268c",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77bb28",
+              "target": "0x1e26dc",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77bb30",
+              "target": "0x1e2730",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77bb38",
+              "target": "0x1e2780",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77bb40",
+              "target": "0x1e27b8",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77bb48",
+              "target": "0x1e27d4",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x50",
+          "vptr": "0x77bb60",
+          "header_offset_to_top_raw": "0xffffffffffffffb0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77bb60",
+              "target": "0x1e27d8",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77bb68",
+              "target": "0x1e27dc",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77bb70",
+              "target": "0x1e282c",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x60",
+          "vptr": "0x77bb88",
+          "header_offset_to_top_raw": "0xffffffffffffffa0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77bb88",
+              "target": "0x1e287c",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77bb90",
+              "target": "0x1e28cc",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77bb98",
+              "target": "0x1e2920",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77bba0",
+              "target": "0x1e2970",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77bba8",
+              "target": "0x1e29a8",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77bbb0",
+              "target": "0x1e2510",
+              "relr": true
+            },
+            {
+              "slot": 6,
+              "storage": "0x77bbb8",
+              "target": "0x1e2520",
+              "relr": true
+            },
+            {
+              "slot": 7,
+              "storage": "0x77bbc0",
+              "target": "0x1e2530",
+              "relr": true
+            },
+            {
+              "slot": 8,
+              "storage": "0x77bbc8",
+              "target": "0x1e2540",
+              "relr": true
+            },
+            {
+              "slot": 9,
+              "storage": "0x77bbd0",
+              "target": "0x1e2550",
+              "relr": true
+            },
+            {
+              "slot": 10,
+              "storage": "0x77bbd8",
+              "target": "0x1e2560",
+              "relr": true
+            },
+            {
+              "slot": 11,
+              "storage": "0x77bbe0",
+              "target": "0x1e2570",
+              "relr": true
+            },
+            {
+              "slot": 12,
+              "storage": "0x77bbe8",
+              "target": "0x1e2580",
+              "relr": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": 4,
+      "base": "0x77ac70",
+      "got_relr": true,
+      "tables": [
+        {
+          "object_offset": "0x0",
+          "vptr": "0x77ac80",
+          "header_offset_to_top_raw": "0x0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77ac80",
+              "target": "0x101fc",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77ac88",
+              "target": "0x1c7680",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77ac90",
+              "target": "0x1029c",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77ac98",
+              "target": "0x102b8",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77aca0",
+              "target": "0x10310",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77aca8",
+              "target": "0x10360",
+              "relr": true
+            },
+            {
+              "slot": 6,
+              "storage": "0x77acb0",
+              "target": "0x1c76d0",
+              "relr": true
+            },
+            {
+              "slot": 7,
+              "storage": "0x77acb8",
+              "target": "0x1c7330",
+              "relr": true
+            },
+            {
+              "slot": 8,
+              "storage": "0x77acc0",
+              "target": "0x1c74c0",
+              "relr": true
+            },
+            {
+              "slot": 9,
+              "storage": "0x77acc8",
+              "target": "0x1c7438",
+              "relr": true
+            },
+            {
+              "slot": 10,
+              "storage": "0x77acd0",
+              "target": "0x1c76d4",
+              "relr": true
+            },
+            {
+              "slot": 11,
+              "storage": "0x77acd8",
+              "target": "0x1c76d8",
+              "relr": true
+            },
+            {
+              "slot": 12,
+              "storage": "0x77ace0",
+              "target": "0x1c76dc",
+              "relr": true
+            },
+            {
+              "slot": 13,
+              "storage": "0x77ace8",
+              "target": "0x1c76e8",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x48",
+          "vptr": "0x77ad00",
+          "header_offset_to_top_raw": "0xffffffffffffffb8",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77ad00",
+              "target": "0x1c76f0",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77ad08",
+              "target": "0x1c7740",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77ad10",
+              "target": "0x10440",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77ad18",
+              "target": "0x10490",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77ad20",
+              "target": "0x104c8",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77ad28",
+              "target": "0x1c7790",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x50",
+          "vptr": "0x77ad40",
+          "header_offset_to_top_raw": "0xffffffffffffffb0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77ad40",
+              "target": "0x1c7794",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77ad48",
+              "target": "0x1c7798",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77ad50",
+              "target": "0x1c77e8",
+              "relr": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": 5,
+      "base": "0x77bbf0",
+      "got_relr": true,
+      "tables": [
+        {
+          "object_offset": "0x0",
+          "vptr": "0x77bc00",
+          "header_offset_to_top_raw": "0x0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77bc00",
+              "target": "0x101fc",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77bc08",
+              "target": "0x1e44a0",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77bc10",
+              "target": "0x1029c",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77bc18",
+              "target": "0x102b8",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77bc20",
+              "target": "0x10310",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77bc28",
+              "target": "0x10360",
+              "relr": true
+            },
+            {
+              "slot": 6,
+              "storage": "0x77bc30",
+              "target": "0x1e44f0",
+              "relr": true
+            },
+            {
+              "slot": 7,
+              "storage": "0x77bc38",
+              "target": "0x1e370c",
+              "relr": true
+            },
+            {
+              "slot": 8,
+              "storage": "0x77bc40",
+              "target": "0x1e3d70",
+              "relr": true
+            },
+            {
+              "slot": 9,
+              "storage": "0x77bc48",
+              "target": "0x1e3a90",
+              "relr": true
+            },
+            {
+              "slot": 10,
+              "storage": "0x77bc50",
+              "target": "0x1c76d4",
+              "relr": true
+            },
+            {
+              "slot": 11,
+              "storage": "0x77bc58",
+              "target": "0x1e41d4",
+              "relr": true
+            },
+            {
+              "slot": 12,
+              "storage": "0x77bc60",
+              "target": "0x1e44f4",
+              "relr": true
+            },
+            {
+              "slot": 13,
+              "storage": "0x77bc68",
+              "target": "0x1e4500",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x48",
+          "vptr": "0x77bc80",
+          "header_offset_to_top_raw": "0xffffffffffffffb8",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77bc80",
+              "target": "0x1e450c",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77bc88",
+              "target": "0x1e455c",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77bc90",
+              "target": "0x10440",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77bc98",
+              "target": "0x10490",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77bca0",
+              "target": "0x104c8",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77bca8",
+              "target": "0x1e45ac",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x50",
+          "vptr": "0x77bcc0",
+          "header_offset_to_top_raw": "0xffffffffffffffb0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77bcc0",
+              "target": "0x1e45b0",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77bcc8",
+              "target": "0x1e45b4",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77bcd0",
+              "target": "0x1e4604",
+              "relr": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": 6,
+      "base": "0x77bcd8",
+      "got_relr": true,
+      "tables": [
+        {
+          "object_offset": "0x0",
+          "vptr": "0x77bce8",
+          "header_offset_to_top_raw": "0x0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77bce8",
+              "target": "0x1e9560",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77bcf0",
+              "target": "0x1e9640",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77bcf8",
+              "target": "0x1029c",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77bd00",
+              "target": "0x102b8",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77bd08",
+              "target": "0x10310",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77bd10",
+              "target": "0x10360",
+              "relr": true
+            },
+            {
+              "slot": 6,
+              "storage": "0x77bd18",
+              "target": "0x1e9720",
+              "relr": true
+            },
+            {
+              "slot": 7,
+              "storage": "0x77bd20",
+              "target": "0x1e7ff0",
+              "relr": true
+            },
+            {
+              "slot": 8,
+              "storage": "0x77bd28",
+              "target": "0x1e8120",
+              "relr": true
+            },
+            {
+              "slot": 9,
+              "storage": "0x77bd30",
+              "target": "0x1e844c",
+              "relr": true
+            },
+            {
+              "slot": 10,
+              "storage": "0x77bd38",
+              "target": "0x1c76d4",
+              "relr": true
+            },
+            {
+              "slot": 11,
+              "storage": "0x77bd40",
+              "target": "0x1c76d8",
+              "relr": true
+            },
+            {
+              "slot": 12,
+              "storage": "0x77bd48",
+              "target": "0x1c76dc",
+              "relr": true
+            },
+            {
+              "slot": 13,
+              "storage": "0x77bd50",
+              "target": "0x1c76e8",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x48",
+          "vptr": "0x77bd68",
+          "header_offset_to_top_raw": "0xffffffffffffffb8",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77bd68",
+              "target": "0x1e9724",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77bd70",
+              "target": "0x1e9804",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77bd78",
+              "target": "0x10440",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77bd80",
+              "target": "0x10490",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77bd88",
+              "target": "0x104c8",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77bd90",
+              "target": "0x1e98e4",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x50",
+          "vptr": "0x77bda8",
+          "header_offset_to_top_raw": "0xffffffffffffffb0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77bda8",
+              "target": "0x1e98e8",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77bdb0",
+              "target": "0x1e98ec",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77bdb8",
+              "target": "0x1e99cc",
+              "relr": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": 7,
+      "base": "0x77b658",
+      "got_relr": true,
+      "tables": [
+        {
+          "object_offset": "0x0",
+          "vptr": "0x77b668",
+          "header_offset_to_top_raw": "0x0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77b668",
+              "target": "0x101fc",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77b670",
+              "target": "0x1d6434",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77b678",
+              "target": "0x1029c",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77b680",
+              "target": "0x102b8",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77b688",
+              "target": "0x10310",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77b690",
+              "target": "0x10360",
+              "relr": true
+            },
+            {
+              "slot": 6,
+              "storage": "0x77b698",
+              "target": "0x1d6484",
+              "relr": true
+            },
+            {
+              "slot": 7,
+              "storage": "0x77b6a0",
+              "target": "0x1d6070",
+              "relr": true
+            },
+            {
+              "slot": 8,
+              "storage": "0x77b6a8",
+              "target": "0x1d6214",
+              "relr": true
+            },
+            {
+              "slot": 9,
+              "storage": "0x77b6b0",
+              "target": "0x1d60e8",
+              "relr": true
+            },
+            {
+              "slot": 10,
+              "storage": "0x77b6b8",
+              "target": "0x1c76d4",
+              "relr": true
+            },
+            {
+              "slot": 11,
+              "storage": "0x77b6c0",
+              "target": "0x1c76d8",
+              "relr": true
+            },
+            {
+              "slot": 12,
+              "storage": "0x77b6c8",
+              "target": "0x1c76dc",
+              "relr": true
+            },
+            {
+              "slot": 13,
+              "storage": "0x77b6d0",
+              "target": "0x1c76e8",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x48",
+          "vptr": "0x77b6e8",
+          "header_offset_to_top_raw": "0xffffffffffffffb8",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77b6e8",
+              "target": "0x1d6488",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77b6f0",
+              "target": "0x1d64d8",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77b6f8",
+              "target": "0x10440",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77b700",
+              "target": "0x10490",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77b708",
+              "target": "0x104c8",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77b710",
+              "target": "0x1d6528",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x50",
+          "vptr": "0x77b728",
+          "header_offset_to_top_raw": "0xffffffffffffffb0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77b728",
+              "target": "0x1d652c",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77b730",
+              "target": "0x1d6530",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77b738",
+              "target": "0x1d6580",
+              "relr": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": 8,
+      "base": "0x77c070",
+      "got_relr": null,
+      "tables": [
+        {
+          "object_offset": "0x0",
+          "vptr": "0x77c080",
+          "header_offset_to_top_raw": "0x0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77c080",
+              "target": "0x101fc",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77c088",
+              "target": "0x1eb944",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77c090",
+              "target": "0x1029c",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77c098",
+              "target": "0x102b8",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77c0a0",
+              "target": "0x10310",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77c0a8",
+              "target": "0x10360",
+              "relr": true
+            },
+            {
+              "slot": 6,
+              "storage": "0x77c0b0",
+              "target": "0x1eb994",
+              "relr": true
+            },
+            {
+              "slot": 7,
+              "storage": "0x77c0b8",
+              "target": "0x1eb6c0",
+              "relr": true
+            },
+            {
+              "slot": 8,
+              "storage": "0x77c0c0",
+              "target": "0x1eb6d0",
+              "relr": true
+            },
+            {
+              "slot": 9,
+              "storage": "0x77c0c8",
+              "target": "0x1eb904",
+              "relr": true
+            },
+            {
+              "slot": 10,
+              "storage": "0x77c0d0",
+              "target": "0x1c76d4",
+              "relr": true
+            },
+            {
+              "slot": 11,
+              "storage": "0x77c0d8",
+              "target": "0x1c76d8",
+              "relr": true
+            },
+            {
+              "slot": 12,
+              "storage": "0x77c0e0",
+              "target": "0x1c76dc",
+              "relr": true
+            },
+            {
+              "slot": 13,
+              "storage": "0x77c0e8",
+              "target": "0x1c76e8",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x48",
+          "vptr": "0x77c100",
+          "header_offset_to_top_raw": "0xffffffffffffffb8",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77c100",
+              "target": "0x1eb998",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77c108",
+              "target": "0x1eb9e8",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77c110",
+              "target": "0x10440",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77c118",
+              "target": "0x10490",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77c120",
+              "target": "0x104c8",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77c128",
+              "target": "0x1eba38",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x50",
+          "vptr": "0x77c140",
+          "header_offset_to_top_raw": "0xffffffffffffffb0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77c140",
+              "target": "0x1eba3c",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77c148",
+              "target": "0x1eba40",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77c150",
+              "target": "0x1eba90",
+              "relr": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": 9,
+      "base": "0x77c158",
+      "got_relr": true,
+      "tables": [
+        {
+          "object_offset": "0x0",
+          "vptr": "0x77c168",
+          "header_offset_to_top_raw": "0x0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77c168",
+              "target": "0x101fc",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77c170",
+              "target": "0x1ec808",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77c178",
+              "target": "0x1029c",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77c180",
+              "target": "0x102b8",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77c188",
+              "target": "0x10310",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77c190",
+              "target": "0x10360",
+              "relr": true
+            },
+            {
+              "slot": 6,
+              "storage": "0x77c198",
+              "target": "0x1ec858",
+              "relr": true
+            },
+            {
+              "slot": 7,
+              "storage": "0x77c1a0",
+              "target": "0x1ec610",
+              "relr": true
+            },
+            {
+              "slot": 8,
+              "storage": "0x77c1a8",
+              "target": "0x1ec6b0",
+              "relr": true
+            },
+            {
+              "slot": 9,
+              "storage": "0x77c1b0",
+              "target": "0x1ec774",
+              "relr": true
+            },
+            {
+              "slot": 10,
+              "storage": "0x77c1b8",
+              "target": "0x1c76d4",
+              "relr": true
+            },
+            {
+              "slot": 11,
+              "storage": "0x77c1c0",
+              "target": "0x1c76d8",
+              "relr": true
+            },
+            {
+              "slot": 12,
+              "storage": "0x77c1c8",
+              "target": "0x1c76dc",
+              "relr": true
+            },
+            {
+              "slot": 13,
+              "storage": "0x77c1d0",
+              "target": "0x1c76e8",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x48",
+          "vptr": "0x77c1e8",
+          "header_offset_to_top_raw": "0xffffffffffffffb8",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77c1e8",
+              "target": "0x1ec85c",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77c1f0",
+              "target": "0x1ec8ac",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77c1f8",
+              "target": "0x10440",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77c200",
+              "target": "0x10490",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77c208",
+              "target": "0x104c8",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77c210",
+              "target": "0x1ec8fc",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x50",
+          "vptr": "0x77c228",
+          "header_offset_to_top_raw": "0xffffffffffffffb0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77c228",
+              "target": "0x1ec900",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77c230",
+              "target": "0x1ec904",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77c238",
+              "target": "0x1ec954",
+              "relr": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": 10,
+      "base": "0x77c240",
+      "got_relr": true,
+      "tables": [
+        {
+          "object_offset": "0x0",
+          "vptr": "0x77c250",
+          "header_offset_to_top_raw": "0x0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77c250",
+              "target": "0x101fc",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77c258",
+              "target": "0x1edaa4",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77c260",
+              "target": "0x1029c",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77c268",
+              "target": "0x102b8",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77c270",
+              "target": "0x10310",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77c278",
+              "target": "0x10360",
+              "relr": true
+            },
+            {
+              "slot": 6,
+              "storage": "0x77c280",
+              "target": "0x1edaf4",
+              "relr": true
+            },
+            {
+              "slot": 7,
+              "storage": "0x77c288",
+              "target": "0x1ed71c",
+              "relr": true
+            },
+            {
+              "slot": 8,
+              "storage": "0x77c290",
+              "target": "0x1ed8a0",
+              "relr": true
+            },
+            {
+              "slot": 9,
+              "storage": "0x77c298",
+              "target": "0x1eda9c",
+              "relr": true
+            },
+            {
+              "slot": 10,
+              "storage": "0x77c2a0",
+              "target": "0x1c76d4",
+              "relr": true
+            },
+            {
+              "slot": 11,
+              "storage": "0x77c2a8",
+              "target": "0x1edaa0",
+              "relr": true
+            },
+            {
+              "slot": 12,
+              "storage": "0x77c2b0",
+              "target": "0x1edaf8",
+              "relr": true
+            },
+            {
+              "slot": 13,
+              "storage": "0x77c2b8",
+              "target": "0x1edb04",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x48",
+          "vptr": "0x77c2d0",
+          "header_offset_to_top_raw": "0xffffffffffffffb8",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77c2d0",
+              "target": "0x1edb10",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77c2d8",
+              "target": "0x1edb60",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77c2e0",
+              "target": "0x10440",
+              "relr": true
+            },
+            {
+              "slot": 3,
+              "storage": "0x77c2e8",
+              "target": "0x10490",
+              "relr": true
+            },
+            {
+              "slot": 4,
+              "storage": "0x77c2f0",
+              "target": "0x104c8",
+              "relr": true
+            },
+            {
+              "slot": 5,
+              "storage": "0x77c2f8",
+              "target": "0x1edbb0",
+              "relr": true
+            }
+          ]
+        },
+        {
+          "object_offset": "0x50",
+          "vptr": "0x77c310",
+          "header_offset_to_top_raw": "0xffffffffffffffb0",
+          "header_type_raw": "0x0",
+          "contiguous_verified_slots": [
+            {
+              "slot": 0,
+              "storage": "0x77c310",
+              "target": "0x1edbb4",
+              "relr": true
+            },
+            {
+              "slot": 1,
+              "storage": "0x77c318",
+              "target": "0x1edbb8",
+              "relr": true
+            },
+            {
+              "slot": 2,
+              "storage": "0x77c320",
+              "target": "0x1edc08",
+              "relr": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slot2": {
+    "common_target": "0x1029c",
+    "r03_target": "0x1e25d8",
+    "examples": [
+      [
+        "SLOT2 1 0x1029c",
+        "0x1029c ldr x0, [x0, #0x58]",
+        "0x102a0 str x0, [x8]",
+        "0x102a4 cbz x0, #0x102b4",
+        "0x102a8 ldr x8, [x0, #0x48]!",
+        "0x102ac ldr x1, [x8, #0x10]",
+        "0x102b0 br x1",
+        "0x102b4 ret "
+      ],
+      [
+        "SLOT2 3 0x1e25d8",
+        "0x1e25d8 ldr x0, [x0, #0x58]",
+        "0x1e25dc str x0, [x8]",
+        "0x1e25e0 cbz x0, #0x1e25f0",
+        "0x1e25e4 ldr x8, [x0, #0x48]!",
+        "0x1e25e8 ldr x1, [x8, #0x10]",
+        "0x1e25ec br x1",
+        "0x1e25f0 ret "
+      ]
+    ],
+    "semantics": "load receiver +0x58, write to X8 indirect-result location, if nonnull invoke returned object's +0x48 subobject vtable +0x10 by tail call; not a descriptor getter or proof of returned identity"
+  },
+  "validation": {
+    "ci_success": true,
+    "runtime": false,
+    "production_schema_modified": false
+  }
+}
