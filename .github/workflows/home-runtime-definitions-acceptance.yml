@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: ad677c97af390f60ea3604fd283ca9877363ac99
+  TARGET_SHA: f35838d697b44b5ee1649f26bb52983a78c16ea2
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -289,6 +289,7 @@ jobs:
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==4; assert all(r['contiguous_function_slots'] and r['approval']=='requires-independent-review' for r in d['rows']); assert all(r['vptr']+s['slot_offset']<r['next_known_address_point']-16 for r in d['rows'] if r['next_known_address_point'] is not None for s in r['contiguous_function_slots']); x=next(r for r in d['rows'] if r['symbol'].endswith('.ControllerSecondaryVptrRva')); assert len(x['contiguous_function_slots'])==3; assert d['controller_secondary_review']['approval']=='requires-independent-review'; assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Vptr window boundary contract mismatch' }
           }
+          Invoke-PrivateStage 'native-upgrade-vptr-alignment-self-test' { python scripts/runtime/native_upgrade_vptr_alignment.py }
           Invoke-PrivateStage 'native-upgrade-vptr-migration-self-test' { python scripts/runtime/native_upgrade_vptr_migration.py --self-test }
           Invoke-PrivateStage 'native-upgrade-vptr-migration-control' {
             $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
@@ -296,7 +297,7 @@ jobs:
             $out = Join-Path $audit 'native-upgrade-vptr-migration.json'
             python scripts/runtime/native_upgrade_vptr_migration.py --elf $elf --old-db $db --new-db $db --boundaries (Join-Path $audit 'native-upgrade-vptr-boundaries.json') --output $out
             if ($LASTEXITCODE -ne 0) { throw 'Vptr migration control failed' }
-            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==4 and d['unique_function_anchors']==12238; assert all(r['approval']=='requires-independent-review' for r in d['rows']); assert all(r['candidates'][0]['vptr']==r['old_vptr'] for r in d['rows'] if r['status']=='unique-full-anchor-candidate'); assert d['approval']=='none'" $out
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==4 and d['unique_function_anchors']==12238; assert all('ordered_alignment' in r for r in d['rows']); assert all(c['approval']=='requires-independent-review' for r in d['rows'] for c in r['ordered_alignment']['candidates']); assert all(r['approval']=='requires-independent-review' for r in d['rows']); assert all(r['candidates'][0]['vptr']==r['old_vptr'] for r in d['rows'] if r['status']=='unique-full-anchor-candidate'); assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Vptr migration identity control mismatch' }
           }
           Invoke-PrivateStage 'native-upgrade-resume-self-test' { python scripts/runtime/native_upgrade_resume.py }
