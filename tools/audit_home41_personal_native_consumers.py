@@ -559,6 +559,77 @@ def allocation_registration_evidence(constructors, initializer, known):
             "Call windows expose argument and return producers; allocator and registry identities are not inferred.",
             "No execution or schema changes."]}
 
+def registry_reference_evidence(raw, owner, refs, dispatch):
+    """Test existing Ghidra-derived global pointer hypotheses against original ELF."""
+    from audit_home41_save_serializers import Elf
+    from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+    e=Elf(raw)
+    relr,rela=e.relocations()
+    got=0x7A5D78
+    stored=struct.unpack("<Q",e.read(got,8))[0]
+    resolved=stored if got in relr else (rela[got][2] if got in rela and rela[got][:2]==(1027,0) else None)
+    candidate=0xB15C78
+    addresses={got}
+    if resolved is not None:
+        addresses.update(resolved+8*m for m in range(8))
+    addresses.update(candidate+8*m for m in range(8))
+    pages={a&~4095 for a in addresses}
+    start,off,size=text_section(raw)
+    md=Cs(CS_ARCH_ARM64,CS_MODE_ARM)
+    md.detail=True
+    hits=[]
+    for delta in range(0,size,4):
+        pc=start+delta
+        op=struct.unpack_from("<I",raw,off+delta)[0]
+        if op&0x9F000000!=0x90000000:
+            continue
+        imm=signed(((op>>29)&3)|(((op>>5)&0x7FFFF)<<2),21)
+        page=(pc&~4095)+(imm<<12)
+        if page not in pages:
+            continue
+        f=owner(pc)
+        reg=op&31
+        if not f or reg==31:
+            continue
+        for n in range(1,min(24,(f[1]-pc)//4-1,(size-delta)//4-1)+1):
+            pos=delta+4*n
+            w=struct.unpack_from("<I",raw,off+pos)[0]
+            addr=None
+            kind=None
+            if ((w>>5)&31)==reg:
+                if w&0xFF000000==0x91000000:
+                    addr=page+(((w>>10)&4095)<<(12 if w&(1<<22) else 0))
+                    kind="ADD"
+                elif w&0xFFC00000 in (0xF9400000,0xF9000000):
+                    addr=page+8*((w>>10)&4095)
+                    kind="LDR" if w&0xFFC00000==0xF9400000 else "STR"
+            if addr in addresses:
+                hits.append({"pc":pc,"use_pc":start+pos,"address":addr,"kind":kind,
+                    "fde":f,"distance":n,"opcode":f"{w:08x}"})
+            ins=next(md.disasm(raw[off+pos:off+pos+4],start+pos),None)
+            if ins is None or ins.mnemonic.startswith(("b.","cb","tb")) or ins.mnemonic in (
+                "b","bl","br","blr","ret","eret","brk","svc","hvc","smc"):
+                break
+            _,writes=ins.regs_access()
+            if any(md.reg_name(r) in (f"x{reg}",f"w{reg}") for r in writes):
+                break
+    owners={x["fde"][0] for x in hits if x["address"]==got}
+    related=[x for x in dispatch["candidates"] if x["fde"][0] in owners]
+    bodies=[]
+    for f in sorted({tuple(x["fde"]) for x in hits}):
+        if f[1]-f[0]>0x4000:
+            continue
+        body=[{"pc":i.address,"mnemonic":i.mnemonic,"operands":i.op_str,"bytes_le":i.bytes.hex()}
+              for i in md.disasm(e.read(f[0],f[1]-f[0]),f[0])]
+        bodies.append({"fde":f,"instructions":body,"complete_decode":len(body)*4==f[1]-f[0],
+            "incoming":[dict(x,fde=owner(x["pc"])) for x in refs[f[0]]]})
+    return {"got_cell":got,"stored":stored,"relative_target":resolved,
+        "ghidra_registry_candidate":candidate,"matches_candidate":resolved==candidate,
+        "address_uses":hits,"got_owner_count":len(owners),"same_fde_dispatches":related,
+        "bodies":bodies,"limitations":["Ghidra image-base conversion is a hypothesis tested by relocation evidence.",
+            "Same FDE is not receiver dataflow proof; unrelated calls can coexist.",
+            "No inter-block address propagation, no runtime observation."]}
+
 def run(path):
     raw=path.read_bytes()
     if hashlib.sha256(raw).hexdigest()!=SHA:
@@ -618,6 +689,7 @@ def run(path):
     caller_evidence=constructor_caller_evidence(raw,constructors,refs,owner,providers)
     initializer=initializer_evidence(raw,constructors,caller_evidence,refs,owner)
     allocation=allocation_registration_evidence(constructors,initializer,known)
+    registry=registry_reference_evidence(raw,owner,refs,slot_dispatch)
     return {"elf_sha256":SHA,"fde_count":len(bounds),"providers":providers,
             "slot_dispatch_scan":slot_dispatch,
             "provider_identity_evidence":identity,
@@ -627,6 +699,7 @@ def run(path):
             "constructor_caller_evidence":caller_evidence,
             "initializer_evidence":initializer,
             "allocation_registration_evidence":allocation,
+            "registry_reference_evidence":registry,
             "known_wrappers":known,"field19_wrapper_candidates":candidates,
             "limitations":["Direct B/BL references only; indirect callers are not exhaustive.",
              "FDE ranges describe unwind coverage, not authoritative function names.",
@@ -643,6 +716,9 @@ def main():
     a.out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({"elf_sha256":SHA,"fde_count":report["fde_count"],
       "provider_count":len(report["providers"]),
+      "registry_summary":{"got_cell":report["registry_reference_evidence"]["got_cell"],"relative_target":report["registry_reference_evidence"]["relative_target"],
+        "matches_candidate":report["registry_reference_evidence"]["matches_candidate"],"got_owners":report["registry_reference_evidence"]["got_owner_count"],
+        "address_uses":report["registry_reference_evidence"]["address_uses"],"same_fde_dispatches":report["registry_reference_evidence"]["same_fde_dispatches"]},
       "allocation_summary":[{"mode":x["mode"],"first_ret":x["first_ret"],"indirect_calls":len(x["indirect_call_windows"]),
         "normal_prefix_stores":x["normal_prefix_stores"],"normal_prefix":x["normal_prefix"] if x["mode"] in (3,7) else []} for x in report["allocation_registration_evidence"]["constructors"]],
       "initializer_summary":{"fde":report["initializer_evidence"]["initializer_fde"],"order":report["initializer_evidence"]["initialization_order"],
