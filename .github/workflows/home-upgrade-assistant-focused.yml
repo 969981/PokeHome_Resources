@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: true
 env:
-  TARGET_SHA: 2b35023dc362fdcf24d271fd343c44e5de174ba1
+  TARGET_SHA: 9495785ad3471ad0c65335788f41fbfa6554ba97
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -229,6 +229,21 @@ jobs:
             python -c "import sys,json,pathlib; sys.path.insert(0,'scripts/runtime'); from native_upgrade_proposal import consolidate,load; from native_upgrade_structural_proposal import integrate; a=pathlib.Path(sys.argv[1]); v=load(a/'native-upgrade-vptr-migration.json'); p={'old_elf_sha256':v['old_elf_sha256'],'new_elf_sha256':v['new_elf_sha256'],'reciprocal':[],'definition_review':[],'approval':'none'}; g={'elf_sha256':v['new_elf_sha256'],'rows':[],'approval':'none'}; d=integrate(consolidate(load(a/'upgrade-upgrade_checklist.json'),p,v,g),load(a/'native-upgrade-vptr-boundaries.json'),load(a/'native-upgrade-holder-migration.json'),load(a/'native-upgrade-secondary-migration.json')); d['scope']='Vptr-only focused control; function and getter evidence intentionally not loaded'; assert len(d['definitions'])==395 and d['same_build_control'] and d['approval']=='none'; assert d['counts'].get('changed-candidate',0)==0 and d['counts'].get('conflict-review',0)==0; pathlib.Path(sys.argv[2]).write_text(json.dumps(d,indent=2),encoding='utf-8'); print(json.dumps(d['structural_vptr_review']))" $audit $out
             if ($LASTEXITCODE -ne 0) { throw 'Structural proposal baseline control failed' }
           }
+          Invoke-PrivateStage 'native-upgrade-store-chain-self-test' { python scripts/runtime/native_upgrade_store_chain_migration.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-store-evidence-control' {
+            $out = Join-Path $audit 'native-upgrade-store-evidence.json'
+            python scripts/runtime/native_upgrade_store_evidence.py --report (Join-Path $audit 'native-upgrade-callgraph.json') --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Store evidence audit failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['function_ranges']==25803; assert len(d['store_role_evidence'])==4; assert all(r['status']=='document-role-match' for r in d['store_role_evidence']); assert d['approval']=='none'" $out
+          }
+          Invoke-PrivateStage 'native-upgrade-store-chain-control' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $out = Join-Path $audit 'native-upgrade-store-chain-migration.json'
+            python scripts/runtime/native_upgrade_store_chain_migration.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --evidence (Join-Path $audit 'native-upgrade-store-evidence.json') --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Store chain migration control failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['same_build_control'] and d['prefix_group_valid']; assert [r['pointerall_candidate'] for r in d['rows']]==[[0x9e8070,i,0x58] for i in (0x50,0x58,0x60,0x68)]; assert all(r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Store chain baseline contract mismatch' }
+          }
           if ($script:failed) { exit 1 }
       - name: Preserve audit and bounded diagnostics privately
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
@@ -250,7 +265,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json','native-upgrade-holder-migration.json','native-upgrade-structural-proposal.json')) {
+            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json','native-upgrade-holder-migration.json','native-upgrade-structural-proposal.json','native-upgrade-store-chain-migration.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
