@@ -31,7 +31,7 @@ def read_va(raw, segs, va, fmt):
             return struct.unpack_from(fmt, raw, s["file_offset"] + va-s["vaddr"])[0]
     raise ValueError(f"unmapped RVA {va:x}")
 
-def direct_calls(raw, segs):
+def text_section(raw):
     # Read actual ELF64 section table; do not treat historical end RVAs as sizes.
     shoff=struct.unpack_from("<Q",raw,40)[0]
     entsize,count,names_index=struct.unpack_from("<HHH",raw,58)
@@ -46,6 +46,10 @@ def direct_calls(raw, segs):
     _,typ,flags,start,off,size,*_=text[0]
     if typ!=1 or not flags&4 or off+size>len(raw) or size%4:
         raise ValueError("invalid executable .text")
+    return start,off,size
+
+def direct_calls(raw, segs):
+    start,off,size=text_section(raw)
     refs = defaultdict(list)
     for delta in range(0,size,4):
         pc=start+delta
@@ -63,6 +67,70 @@ def ranges(path):
     if not result:
         raise ValueError("no FDE bounds available")
     return result
+
+def scan_slot_dispatch(raw, owner, refs):
+    """Aligned opcode scan; only straight-line same-register dispatch candidates.
+    A slot offset alone does not identify a provider class.
+    """
+    from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+    md=Cs(CS_ARCH_ARM64,CS_MODE_ARM)
+    md.detail=True
+    start,off,size=text_section(raw)
+    slots=(0xB8,0xC8,0xD0)
+    counts={hex(slot):{"loads":0,"bounded":0,"matched":0,"clobbered":0,
+                       "control_barrier":0,"decode_stop":0,"unmatched":0} for slot in slots}
+    candidates=[]
+    for delta in range(0,size,4):
+        op=struct.unpack_from("<I",raw,off+delta)[0]
+        if op&0xFFC00000 != 0xF9400000:
+            continue
+        slot=((op>>10)&0xFFF)*8
+        if slot not in slots:
+            continue
+        row=counts[hex(slot)]
+        row["loads"]+=1
+        reg=op&31
+        base=(op>>5)&31
+        pc=start+delta
+        f=owner(pc)
+        if not f or reg==31:
+            continue
+        row["bounded"]+=1
+        limit=min(16,(f[1]-pc)//4-1,(size-delta)//4-1)
+        reason="unmatched"
+        for step in range(1,limit+1):
+            pos=delta+step*4
+            word=struct.unpack_from("<I",raw,off+pos)[0]
+            if word&0xFFFFFC1F in (0xD61F0000,0xD63F0000):
+                if ((word>>5)&31)==reg:
+                    candidates.append({"slot":slot,"load_pc":pc,"load_opcode":f"{op:08x}",
+                        "base_register":base,"dispatch_pc":start+pos,"dispatch_opcode":f"{word:08x}",
+                        "dispatch_kind":"BLR" if word&0xFFFFFC1F==0xD63F0000 else "BR",
+                        "register":reg,"distance_instructions":step,"fde":f,
+                        "direct_caller_count":len(refs[f[0]]),
+                        "historical_window":0x4FE800<=pc<0x500400})
+                    reason="matched"
+                else:
+                    reason="control_barrier"
+                break
+            # Decode each word independently: invalid words terminate only this candidate.
+            ins=next(md.disasm(raw[off+pos:off+pos+4],start+pos),None)
+            if ins is None:
+                reason="decode_stop"
+                break
+            if ins.mnemonic.startswith(("b.","cb","tb")) or ins.mnemonic in (
+                "b","bl","br","blr","ret","eret","brk","svc","hvc","smc"):
+                reason="control_barrier"
+                break
+            _,writes=ins.regs_access()
+            if any(md.reg_name(r) in (f"x{reg}",f"w{reg}") for r in writes):
+                reason="clobbered"
+                break
+        row[reason]+=1
+    return {"counts":counts,"candidates":candidates,
+            "scope":"whole executable .text; FDE-contained; max 16 subsequent instructions",
+            "limitations":["same-register straight-line candidate only; no alias, spill or CFG tracking",
+                           "slot collisions across unrelated provider classes remain possible"]}
 
 def run(path):
     raw=path.read_bytes()
@@ -115,7 +183,9 @@ def run(path):
     known={name:{"target":target,"direct_callers":calls(target),
                 "call_windows":[describe(r["pc"]) for r in refs[target]]}
            for name,target in KNOWN.items()}
+    slot_dispatch=scan_slot_dispatch(raw,owner,refs)
     return {"elf_sha256":SHA,"fde_count":len(bounds),"providers":providers,
+            "slot_dispatch_scan":slot_dispatch,
             "known_wrappers":known,"field19_wrapper_candidates":candidates,
             "limitations":["Direct B/BL references only; indirect callers are not exhaustive.",
              "FDE ranges describe unwind coverage, not authoritative function names.",
@@ -132,6 +202,8 @@ def main():
     a.out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({"elf_sha256":SHA,"fde_count":report["fde_count"],
       "provider_count":len(report["providers"]),
+      "slot_dispatch_counts":report["slot_dispatch_scan"]["counts"],
+      "historical_window_candidates": [x for x in report["slot_dispatch_scan"]["candidates"] if x["historical_window"]],
       "known_direct_call_counts":{k:len(v["direct_callers"]) for k,v in report["known_wrappers"].items()},
       "field19_wrapper_candidates":[{"load":x["load"]["pc"],"invoke":x["invoke"]["pc"],"fde":x["fde"],"direct_callers":len(x["direct_callers"])} for x in report["field19_wrapper_candidates"]]},sort_keys=True))
     print("LGS42 static native consumer evidence PASS")
