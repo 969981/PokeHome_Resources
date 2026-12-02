@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: true
 env:
-  TARGET_SHA: fbded58d59ceaa8fc7bd9bf877ea3ccfb99bd224
+  TARGET_SHA: b866ee2110d55c116bb7f739316fe9572278acec
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -366,6 +366,15 @@ jobs:
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['screened_candidates']==23 and len({r['vptr'] for r in d['rows']})==23; r=next(r for r in d['rows'] if r['vptr']==0x773c98); assert any(x['kind']=='numeric-pointer-store' and x['rva']==0x13f228 and x['containing_function_rva']==0x13f204 and x['base_register']==19 and x['member_offset']==0 for x in r['observations']); assert any(x['function_rva']==0x13f204 for x in d['producer_contexts']); assert d['approval']=='none'; print(json.dumps({'candidates':d['screened_candidates'],'producer_count':len(d['producer_contexts']),'nonstack_stores':sum(r['nonstack_stores'] for r in d['rows'])}))" $out
             if ($LASTEXITCODE -ne 0) { throw 'Holder multistep report contract mismatch' }
           }
+          Invoke-PrivateStage 'native-upgrade-holder-constructor-family-self-test' { python scripts/runtime/native_upgrade_holder_constructor_family.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-holder-constructor-family-control' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $out = Join-Path $audit 'native-upgrade-holder-constructor-family.json'
+            python scripts/runtime/native_upgrade_holder_constructor_family.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --multistep (Join-Path $audit 'native-upgrade-holder-multistep.json') --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Holder constructor family analysis failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); a=d['baseline_producer']; assert len(d['rows'])==18 and a['function_rva']==0x13f204 and a['shape']['base_call_rva']==0x255bc; assert a['direct_callers']==[0x13e62c]; assert [(r['offset'],r['width'],r['zero']) for r in a['shape']['stores']]==[(0x60,8,True),(0,8,False),(0x48,8,False),(0x50,8,False)]; assert {x['rva'] for x in d['baseline_related_functions']}=={0x255bc,0x13e62c}; assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Holder family report contract mismatch' }
+          }
           if ($script:failed) { exit 1 }
       - name: Preserve audit and bounded diagnostics privately
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
@@ -387,7 +396,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json','native-upgrade-holder-migration.json','native-upgrade-structural-proposal.json','native-upgrade-store-chain-migration.json','native-upgrade-store-call-paths.json','native-upgrade-holder-context.json','native-upgrade-store-transfer.json','native-upgrade-store-membership.json','native-upgrade-linked-geometry.json','native-upgrade-linked-helpers.json','native-upgrade-store-geometry-review.json','native-upgrade-membership-mapped.json','native-upgrade-store-mutation.json','native-upgrade-relocation-benchmark.json','native-upgrade-store-member-reorder.json','native-upgrade-holder-indirect.json','native-upgrade-holder-exact-refs.json','native-upgrade-holder-multistep.json')) {
+            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json','native-upgrade-holder-migration.json','native-upgrade-structural-proposal.json','native-upgrade-store-chain-migration.json','native-upgrade-store-call-paths.json','native-upgrade-holder-context.json','native-upgrade-store-transfer.json','native-upgrade-store-membership.json','native-upgrade-linked-geometry.json','native-upgrade-linked-helpers.json','native-upgrade-store-geometry-review.json','native-upgrade-membership-mapped.json','native-upgrade-store-mutation.json','native-upgrade-relocation-benchmark.json','native-upgrade-store-member-reorder.json','native-upgrade-holder-indirect.json','native-upgrade-holder-exact-refs.json','native-upgrade-holder-multistep.json','native-upgrade-holder-constructor-family.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
