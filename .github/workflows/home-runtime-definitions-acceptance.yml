@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 9b278fe5dd8094c16ea6b9cb6359c0493cbd6a00
+  TARGET_SHA: 18879f664492d290eec00d90c87d117f1e86c8ea
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -388,7 +388,7 @@ jobs:
             python scripts/runtime/native_upgrade_review_cli.py --root . --old-exact (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --old-fuzzy (Join-Path $audit 'native-upgrade-fuzzy.sqlite') --checklist (Join-Path $audit 'upgrade-upgrade_checklist.json') --store-evidence (Join-Path $audit 'native-upgrade-store-evidence.json') --boundaries (Join-Path $audit 'native-upgrade-vptr-boundaries.json') --new-elf $elf --output $review --fuzzy-budget 10 --resume
             if ($LASTEXITCODE -ne 0) { throw 'End-to-end resume failed' }
             if ((Get-FileHash -LiteralPath $journal).Hash -ne $before) { throw 'Completed stages unexpectedly changed' }
-            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['stages'])==11; assert 'summary' in d['stages']; assert d['approval']=='none'" $journal
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['stages'])==11; assert 'summary' in d['stages']; assert set(d['stages']['function-migration'])=={'function-migration.json','checkpoint.sqlite'}; assert d['approval']=='none'" $journal
             if ($LASTEXITCODE -ne 0) { throw 'Run journal contract mismatch' }
             Copy-Item -LiteralPath $journal -Destination (Join-Path $audit 'native-upgrade-cli-journal.json')
             git diff --exit-code -- HomeLive.Core/Runtime/Definitions
