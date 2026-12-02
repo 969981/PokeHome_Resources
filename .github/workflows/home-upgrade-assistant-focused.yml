@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: true
 env:
-  TARGET_SHA: 3c80c62c43fe9e0a37db49d9eb7b0a1968f0ab53
+  TARGET_SHA: 66f0235e6d7a3b429912070fd607a7fe7baf3d2f
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -321,6 +321,14 @@ jobs:
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['baseline_elf_sha256']!=d['mutated_elf_sha256'] and d['mutated_functions']==7 and d['pool_functions']>7; e=d['expected']; assert e['box_stride']==30*0x338 and e['slot_stride']==0x338 and e['terminal_offset']==0x60 and e['global_cell_rva']!=0x9e8070; assert d['extractor_control']['status']=='pass' and d['extractor_control']['receiver_roles']==4; assert len(d['extractor_control']['chain_rows'])==4 and all(r['pointerall_candidate'] is None for r in d['extractor_control']['chain_rows']); assert all(x=='pass' for x in d['negative_controls'].values()); m=d['independent_matching']; assert len(m['rows'])==7 and 0<=m['reciprocal_correct']<=7 and 0<=m['unique_top1']<=m['retained_truth']<=7; assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Store mutation benchmark contract mismatch' }
           }
+          Invoke-PrivateStage 'native-upgrade-store-priority-self-test' { python scripts/runtime/native_upgrade_pipeline.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-relocation-benchmark' {
+            $out = Join-Path $audit 'native-upgrade-relocation-benchmark.json'
+            python scripts/runtime/native_upgrade_relocation_benchmark.py --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Combined relocation benchmark failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['old_elf_sha256']!=d['new_elf_sha256']; assert d['relocated_functions']==6 and d['order_changed']; assert d['retained_edges']==[[4,1],[5,3]] and d['removed_edges']==[[4,2]] and d['added_edges']==[[4,3]]; assert len(d['rows'])==6; assert 0<=d['reciprocal_correct']<=6 and 0<=d['unique_top1']<=d['retained_truth']<=6; assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Relocation graph benchmark contract mismatch' }
+          }
           if ($script:failed) { exit 1 }
       - name: Preserve audit and bounded diagnostics privately
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
@@ -342,7 +350,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json','native-upgrade-holder-migration.json','native-upgrade-structural-proposal.json','native-upgrade-store-chain-migration.json','native-upgrade-store-call-paths.json','native-upgrade-holder-context.json','native-upgrade-store-transfer.json','native-upgrade-store-membership.json','native-upgrade-linked-geometry.json','native-upgrade-linked-helpers.json','native-upgrade-store-geometry-review.json','native-upgrade-membership-mapped.json','native-upgrade-store-mutation.json')) {
+            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json','native-upgrade-holder-migration.json','native-upgrade-structural-proposal.json','native-upgrade-store-chain-migration.json','native-upgrade-store-call-paths.json','native-upgrade-holder-context.json','native-upgrade-store-transfer.json','native-upgrade-store-membership.json','native-upgrade-linked-geometry.json','native-upgrade-linked-helpers.json','native-upgrade-store-geometry-review.json','native-upgrade-membership-mapped.json','native-upgrade-store-mutation.json','native-upgrade-relocation-benchmark.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
