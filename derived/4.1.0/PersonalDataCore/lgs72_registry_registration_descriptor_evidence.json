@@ -1,0 +1,353 @@
+{
+  "stage": "LGS72",
+  "source": {
+    "repository": "969981/PokeHome_Resources",
+    "branch": "4.1.0",
+    "baseline": "cfd5353cba43327831a55ebd4d740bfef04c3d8c",
+    "elf": "57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf",
+    "blob_sha": "1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28",
+    "size": 8261352
+  },
+  "method": "Direct original ELF PT_LOAD VA mapping, aligned AArch64 instruction masks, direct BL scan, local register provenance; no Capstone or runtime execution.",
+  "constructor": {
+    "entry": "0x1F8F00",
+    "normal_return": "0x1F93B8",
+    "allocation_request": "0x650",
+    "evidence": [
+      [
+        "0x1F8F44",
+        "0xF9000008",
+        "initial primary VPtr"
+      ],
+      [
+        "0x1F8F8C",
+        "0xA900226A",
+        "primary VPtr overwritten; +8 context"
+      ],
+      [
+        "0x1F8F94",
+        "0xF9002668",
+        "secondary VPtr at +0x48"
+      ],
+      [
+        "0x1F90C4",
+        "0xA9057E68",
+        "VPtr +0x50, zero +0x58"
+      ],
+      [
+        "0x1F9188",
+        "0xA91F7E7F",
+        "zero +0x1F0 and +0x1F8"
+      ],
+      [
+        "0x1F918C",
+        "0xF900F67F",
+        "zero +0x1E8"
+      ],
+      [
+        "0x1F91AC",
+        "0xF9010260",
+        "context +0x200"
+      ],
+      [
+        "0x1F9224",
+        "0xF9029A68",
+        "VPtr candidate +0x530"
+      ],
+      [
+        "0x1F9390",
+        "0xF903267F",
+        "zero +0x648"
+      ]
+    ],
+    "got_initializers": [
+      [
+        "0x79F690",
+        "0x767798"
+      ],
+      [
+        "0x7A2930",
+        "0x77C490"
+      ],
+      [
+        "0x7A2938",
+        "0x77C4E0"
+      ],
+      [
+        "0x79FF80",
+        "0x768BA8"
+      ]
+    ],
+    "status": "normal construction path covered, complete semantic layout not yet recovered"
+  },
+  "collection": {
+    "owner_global": "0x7E5278",
+    "begin": "0x1E8",
+    "end": "0x1F0",
+    "capacity_end_candidate": "0x1F8",
+    "stride": 8,
+    "consumer_evidence": [
+      [
+        "0x1D0978",
+        "0xA95EE117"
+      ],
+      [
+        "0x1D0990",
+        "0xF94002F4"
+      ],
+      [
+        "0x1D09C8",
+        "0x910022F7"
+      ],
+      [
+        "0x1D0F14",
+        "0xA95EDD16"
+      ],
+      [
+        "0x1D1D78",
+        "0xA95EE117"
+      ]
+    ],
+    "registration": {
+      "entry": "0x1D9D50",
+      "factory": "0x1D9E70",
+      "direct_callers": [
+        [
+          "0x1D878C",
+          "0x94000571"
+        ],
+        [
+          "0x1D87F8",
+          "0x94000556"
+        ]
+      ],
+      "global_provenance": [
+        [
+          "0x1D8770",
+          "0xB0003073"
+        ],
+        [
+          "0x1D8774",
+          "0x9109E273"
+        ],
+        [
+          "0x1D8788",
+          "0xF9400260"
+        ],
+        [
+          "0x1D87DC",
+          "0xB0003073"
+        ],
+        [
+          "0x1D87E0",
+          "0x9109E273"
+        ],
+        [
+          "0x1D87F4",
+          "0xF9400260"
+        ]
+      ],
+      "evidence": [
+        [
+          "0x1D9D70",
+          "0x94000040",
+          "factory with X8 indirect-result address"
+        ],
+        [
+          "0x1D9D74",
+          "0xA95F2274",
+          "load end/capacity candidate"
+        ],
+        [
+          "0x1D9DA4",
+          "0xF9400FA0",
+          "load factory output"
+        ],
+        [
+          "0x1D9DB0",
+          "0xF9000280",
+          "store output at end"
+        ],
+        [
+          "0x1D9DD0",
+          "0x91002288",
+          "end += 8"
+        ],
+        [
+          "0x1D9DD4",
+          "0xF900FA68",
+          "publish end"
+        ],
+        [
+          "0x1D9DDC",
+          "0x9107A260",
+          "collection address for slow path"
+        ],
+        [
+          "0x1D9DE4",
+          "0x9400006F",
+          "slow path 0x1D9FA0"
+        ],
+        [
+          "0x1D9E08",
+          "0x94006256",
+          "additional registration helper 0x1F2760"
+        ]
+      ]
+    },
+    "parallel_registration": {
+      "entry": "0x1DAA2C",
+      "factory": "0x1DAB28",
+      "callers": [
+        "0x1D87A4",
+        "0x1D8810"
+      ],
+      "store": [
+        "0x1DAA8C",
+        "0xF9000280"
+      ],
+      "end_store": [
+        "0x1DAAB0",
+        "0xF900FA68"
+      ]
+    },
+    "end_write_sites": [
+      "0x1D9668",
+      "0x1D99E4",
+      "0x1D9DD4",
+      "0x1DA2DC",
+      "0x1DA6C0",
+      "0x1DAAB0",
+      "0x1DAEA0",
+      "0x1DB290",
+      "0x1DB680",
+      "0x1DBA70"
+    ],
+    "note": "10 structurally similar end-write sites; other eight receiver provenance not individually closed",
+    "cleanup": [
+      [
+        "0x1FAAA4",
+        "0xF940F674"
+      ],
+      [
+        "0x1FAAAC",
+        "0xF940FA75"
+      ],
+      [
+        "0x1FAAF4",
+        "0xF900FA74"
+      ]
+    ]
+  },
+  "descriptor_helper": {
+    "entry": "0x1D29C4",
+    "direct_bl_count": 7,
+    "return_address": "0x7E5340",
+    "guard_candidate": "0x7E5348",
+    "evidence": [
+      [
+        "0x1D29D8",
+        "0xF943D108"
+      ],
+      [
+        "0x1D29DC",
+        "0x08DFFD08"
+      ],
+      [
+        "0x1D29E8",
+        "0xF943D400"
+      ],
+      [
+        "0x1D29F8",
+        "0xD65F03C0"
+      ],
+      [
+        "0x1D2A04",
+        "0x94108DF3"
+      ],
+      [
+        "0x1D2A2C",
+        "0xF9000274"
+      ],
+      [
+        "0x1D2A38",
+        "0x94108DEA"
+      ],
+      [
+        "0x1D2A40",
+        "0xF943D400"
+      ]
+    ],
+    "static_link_chain_candidates": [
+      "0x7E5340",
+      "0x7E5298",
+      "0x7E1730",
+      "0x7E1508"
+    ],
+    "status": "guarded static descriptor accessor, not comparator; type descriptor semantics candidate only"
+  },
+  "comparison": {
+    "consumer_sequences": [
+      [
+        "0x1D09A0",
+        "0x1D09A8",
+        "0x1D09AC",
+        "0x1D09B4",
+        "0x1D09B8"
+      ],
+      [
+        "0x1D0F34",
+        "0x1D0F3C",
+        "0x1D0F40",
+        "0x1D0F50",
+        "0x1D0F54"
+      ],
+      [
+        "0x1D1D94",
+        "0x1D1D9C",
+        "0x1D1DA0",
+        "0x1D1DB0",
+        "0x1D1DB4"
+      ]
+    ],
+    "words_first": [
+      "0xD63F0100",
+      "0x94000807",
+      "0xEB16001F",
+      "0xF94002D6",
+      "0xEB0002DF"
+    ],
+    "semantics": "compare virtual-returned pointer to static descriptor address; follow +0 link with null termination; not instance identity"
+  },
+  "manager": {
+    "evidence": [
+      [
+        "0x1D9EF0",
+        "0xF9402EB3"
+      ],
+      [
+        "0x1D9EF4",
+        "0xF9402E68"
+      ],
+      [
+        "0x1D9EFC",
+        "0xF9403260"
+      ],
+      [
+        "0x1D9F08",
+        "0xD63F0100"
+      ],
+      [
+        "0x1D9F0C",
+        "0xF9002E60"
+      ]
+    ],
+    "status": "factory-to-registry convergence proved statically; cached +0x58 pointee identity relative to registered pointer not proved"
+  },
+  "validation": {
+    "capstone": false,
+    "actions": false,
+    "runtime": false,
+    "production_schema_modified": false
+  }
+}
