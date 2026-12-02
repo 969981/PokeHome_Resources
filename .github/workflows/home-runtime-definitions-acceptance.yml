@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: fc94488da4ba9d9f3453f5fa1e99deae54a5bb44
+  TARGET_SHA: 83d12a11c408a6fbce3ca28c3b4a582f1d1ebdc3
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -87,6 +87,7 @@ jobs:
           Invoke-PrivateStage 'native-upgrade-self-test' { python scripts/runtime/native_upgrade_candidates.py --self-test }
           Invoke-PrivateStage 'native-upgrade-relations-self-test' { python scripts/runtime/native_upgrade_relations.py }
           Invoke-PrivateStage 'native-upgrade-audit-self-test' { python scripts/runtime/native_upgrade_audit.py }
+          Invoke-PrivateStage 'native-upgrade-dataflow-self-test' { python scripts/runtime/native_upgrade_dataflow.py }
           Invoke-PrivateStage 'native-upgrade-assignment-self-test' { python scripts/runtime/native_upgrade_assignment.py }
           Invoke-PrivateStage 'native-upgrade-crosswalk-self-test' { python scripts/runtime/native_upgrade_crosswalk.py --self-test }
           Invoke-PrivateStage 'native-upgrade-relations-real-control' {
@@ -113,7 +114,7 @@ jobs:
             $report = Join-Path $audit 'native-upgrade-callgraph.json'
             python scripts/runtime/native_upgrade_candidates.py --elf $elf --output $report
             if ($LASTEXITCODE -ne 0) { throw 'CFI extraction failed' }
-            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['manifest']['functions']) > 23; assert len(d['call_graph']) == len(d['manifest']['functions']); assert d['approval']=='none'" $report
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['manifest']['functions']) > 23; assert len(d['call_graph']) == len(d['manifest']['functions']); assert d['manifest']['cfi_framing']['ending']=='header-indexed'; assert d['approval']=='none'; h=json.load(open(sys.argv[2],encoding='utf-8')); known={(r['rva'],r['end_rva']) for r in h['functions']}; actual={(r['start_rva'],r['end_rva']) for r in d['manifest']['functions']}; assert known <= actual, (len(known),len(known-actual))" $report (Join-Path $audit 'historical-41-fingerprints.json')
           }
           Invoke-PrivateStage 'upgrade-assistant-self-test' { python scripts/runtime/upgrade_evidence_assistant.py --self-test }
           Invoke-PrivateStage 'upgrade-assistant-baseline' { python scripts/runtime/upgrade_evidence_assistant.py --output $audit }
