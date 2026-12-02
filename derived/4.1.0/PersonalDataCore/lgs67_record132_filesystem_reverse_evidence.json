@@ -1,0 +1,308 @@
+{
+  "stage": "LGS67",
+  "baseline": "06a82df4990c66711650af7c252d3f4309f23559",
+  "source": {
+    "commit": "ae26e1cdd21ec3b248e082a120c3936b5337bb4d",
+    "path": "57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf",
+    "blob": "1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28",
+    "decoded_size": 8261352
+  },
+  "method": {
+    "decoder": "raw AArch64 32-bit words, PT_LOAD VA translation, section-linked .rela.plt/dynsym, direct B/BL scan, .eh_frame_hdr encoding 01 1b 03 3b",
+    "unwind_index_count": 25803,
+    "limitations": "Nearest preceding unwind start is a grouping heuristic; no FDE range validation; no BLR resolution or Capstone. Raw aligned pointers in non-executable PT_LOAD segments are not constructor or runtime evidence."
+  },
+  "producer": {
+    "entry": "0x1D9E70",
+    "words": [
+      [
+        "0x1D9EF0",
+        "f9402eb3"
+      ],
+      [
+        "0x1D9EF4",
+        "f9402e68"
+      ],
+      [
+        "0x1D9EF8",
+        "b50000c8"
+      ],
+      [
+        "0x1D9EFC",
+        "f9403260"
+      ],
+      [
+        "0x1D9F00",
+        "f9400008"
+      ],
+      [
+        "0x1D9F04",
+        "f9400108"
+      ],
+      [
+        "0x1D9F08",
+        "d63f0100"
+      ],
+      [
+        "0x1D9F0C",
+        "f9002e60"
+      ],
+      [
+        "0x1D9F10",
+        "91015268"
+      ]
+    ],
+    "semantics": "X19 = *(X21+0x58); if *(X19+0x58) is null, virtual slot zero of *(X19+0x60) is called; X0 return assigned to *(X19+0x58); then atomic increment at X19+0x54.",
+    "upstream": [
+      [
+        "0x1D878C",
+        "0x1D9D50"
+      ],
+      [
+        "0x1D87F8",
+        "0x1D9D50"
+      ],
+      [
+        "0x1D9D70",
+        "0x1D9E70"
+      ]
+    ],
+    "identity": "not linked to Record132 Manager; factory concrete vptr unresolved"
+  },
+  "fs_imports": [
+    [
+      "ReadFile",
+      "0x5F7060",
+      "0x7A8798",
+      [
+        "0x2F45D4",
+        "0x2F4618",
+        "0x4DD0F0"
+      ]
+    ],
+    [
+      "ReadFile(out size)",
+      "0x5F7DD0",
+      "0x7A8E50",
+      [
+        "0x5791F0"
+      ]
+    ],
+    [
+      "WriteFile",
+      "0x5F7070",
+      "0x7A87A0",
+      [
+        "0x2F4660",
+        "0x2F46A4",
+        "0x4DC0F4",
+        "0x4DC1C8"
+      ]
+    ],
+    [
+      "FlushFile",
+      "0x5F7080",
+      "0x7A87A8",
+      [
+        "0x2F46E4",
+        "0x2F4724",
+        "0x4DC030",
+        "0x4DC194",
+        "0x4DC26C"
+      ]
+    ],
+    [
+      "CloseFile",
+      "0x5F7090",
+      "0x7A87B0",
+      [
+        "0x2F46EC",
+        "0x2F472C",
+        "0x4DC038",
+        "0x4DC274",
+        "0x4DD0C8",
+        "0x579204"
+      ]
+    ],
+    [
+      "OpenFile",
+      "0x5F7400",
+      "0x7A8968",
+      [
+        "0x2F4ACC",
+        "0x2F4AFC",
+        "0x4DBE88",
+        "0x4DBEAC",
+        "0x4DBFF0",
+        "0x4DD09C",
+        "0x57917C"
+      ]
+    ],
+    [
+      "MountSaveData",
+      "0x5F76F0",
+      "0x7A8AE0",
+      [
+        "0x4DA9C8",
+        "0x4DD6F0",
+        "0x4DD718"
+      ]
+    ]
+  ],
+  "tail_b": [
+    "0x4DC194",
+    "0x4DD0C8"
+  ],
+  "read_write_reverse": {
+    "0x2F45B0": [],
+    "0x2F45F4": [],
+    "0x2F4638": [],
+    "0x2F467C": [],
+    "0x4DD0CC": [
+      "0x4D8FC8"
+    ],
+    "0x4DC04C": [
+      "0x114B7C",
+      "0x114D30",
+      "0x19ECC8",
+      "0x19ED40",
+      "0x205E4C",
+      "0x206130",
+      "0x20A06C",
+      "0x20DC40",
+      "0x20DC74",
+      "0x20DCC8",
+      "0x4DBF34"
+    ],
+    "0x4DC198": [
+      "0x114BA0",
+      "0x114D54",
+      "0x19ECD8",
+      "0x19ED50",
+      "0x1B4190",
+      "0x1F3634",
+      "0x205E5C",
+      "0x206144",
+      "0x20A07C",
+      "0x20DC50",
+      "0x20DC84",
+      "0x20DCD8",
+      "0x20DCF4",
+      "0x20DD10",
+      "0x20DD2C",
+      "0x2742E0",
+      "0x2978C0"
+    ]
+  },
+  "file_wrapper": {
+    "read": [
+      "0x2F45B0",
+      "0x2F45F4"
+    ],
+    "write": [
+      "0x2F4638",
+      "0x2F467C"
+    ],
+    "flush_close": [
+      "0x2F46C0",
+      "0x2F4700"
+    ],
+    "field_accesses": [
+      {
+        "offset": "0x20",
+        "width": 8,
+        "role": "FileHandle argument",
+        "read_pc": "0x2F45CC",
+        "write_pc": "0x2F4658"
+      },
+      {
+        "argument": "X4",
+        "offset": "0x0",
+        "width": 4,
+        "role": "file offset argument, zero extended",
+        "read_pc": "0x2F45BC",
+        "write_pc": "0x2F4644"
+      },
+      {
+        "argument": "X4",
+        "offset": "0xC",
+        "width": 4,
+        "role": "length argument",
+        "read_pc": "0x2F45C4",
+        "write_pc": "0x2F4650"
+      }
+    ]
+  },
+  "raw_vtable_candidates": [
+    [
+      "0x7858E0",
+      "0x785910",
+      "0x785918",
+      "0x2F45B0",
+      "0x2F4638"
+    ],
+    [
+      "0x7859C0",
+      "0x7859F0",
+      "0x7859F8",
+      "0x2F45B0",
+      "0x2F4638"
+    ],
+    [
+      "0x785D70",
+      "0x785DA0",
+      "0x785DA8",
+      "0x2F45B0",
+      "0x2F4638"
+    ],
+    [
+      "0x785970",
+      "0x7859A0",
+      "0x7859A8",
+      "0x2F45F4",
+      "0x2F467C"
+    ],
+    [
+      "0x785A50",
+      "0x785A80",
+      "0x785A88",
+      "0x2F45F4",
+      "0x2F467C"
+    ],
+    [
+      "0x785DE0",
+      "0x785E10",
+      "0x785E18",
+      "0x2F45F4",
+      "0x2F467C"
+    ]
+  ],
+  "raw_table_columns": [
+    "candidate_address_point",
+    "read_pointer_address",
+    "write_pointer_address",
+    "read_target",
+    "write_target"
+  ],
+  "extra_raw_slots": [
+    [
+      "0x785DB0",
+      "0x2F46C0"
+    ],
+    [
+      "0x785DF0",
+      "0x2F4700"
+    ],
+    [
+      "0x77B570",
+      "0x1D4DEC"
+    ]
+  ],
+  "limitations": [
+    "No proof that factory return and Record132 Manager +0x58 are the same object.",
+    "No file path or save format recovered.",
+    "No constructor or VPtr write evidence for candidate address points.",
+    "No independent Capstone, device validation, or CI run in this stage.",
+    "Do not change production schema; Record132 tail, 1210 mapping, Slot7, PLA/ZA remain unresolved."
+  ]
+}
