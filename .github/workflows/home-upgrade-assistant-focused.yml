@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: true
 env:
-  TARGET_SHA: 4dd7b52adac9c308d1064bf927eea701444d1d68
+  TARGET_SHA: d4c712d0ee53e764d21ffd7fa80ff9e7db41b4a6
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -348,6 +348,15 @@ jobs:
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['screened_candidates']==23 and len({r['vptr'] for r in d['rows']})==23; assert len(d['cell_context'])==d['data_cell_candidate_count']==136; assert 0<d['flow_load_count']<=d['cell_load_count'] and sum(d['flow_boundaries'].values())==d['flow_load_count']; assert all(x['target_vptr']==r['vptr'] and x['approval']=='requires-independent-review' and x['kind'] in ('address-formation','stack-store','nonstack-store') for r in d['rows'] for x in r['flow_observations']); assert sum(r['load_count'] for r in d['cell_context'])==d['cell_load_count']; assert sum(r['load_count']>0 for r in d['cell_context'])==d['referenced_cell_count']; assert all(r['load_count']>=len(r['retained_loads']) and r['approval']=='requires-independent-review' for r in d['cell_context']) and all(r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'; print(json.dumps({'screened':d['screened_candidates'],'cells':d['data_cell_candidate_count'],'publications':sum(len(r['publications']) for r in d['rows']),'referenced_cells':d['referenced_cell_count'],'loads':d['cell_load_count'],'flow_loads':d['flow_load_count'],'flow_observations':sum(len(r['flow_observations']) for r in d['rows'])}))" $out
             if ($LASTEXITCODE -ne 0) { throw 'Holder indirect report contract mismatch' }
           }
+          Invoke-PrivateStage 'native-upgrade-holder-exact-refs-self-test' { python scripts/runtime/native_upgrade_holder_exact_refs.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-holder-exact-refs-control' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $out = Join-Path $audit 'native-upgrade-holder-exact-refs.json'
+            python scripts/runtime/native_upgrade_holder_exact_refs.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Holder exact reference audit failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert {r['target'] for r in d['rows']}=={0x7a1ae0,0x773c88,0x773c98}; assert any(r['cell_rva']==0x7a1ae0 and r['raw_value']==0x773c88 for r in d['raw_data_references']); assert sum(d['seed_counts'].values())==sum(d['boundary_counts'].values()); assert all(x['target']==r['target'] and x['approval']=='requires-independent-review' for r in d['rows'] for x in r['observations']); assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Exact reference audit contract mismatch' }
+          }
           if ($script:failed) { exit 1 }
       - name: Preserve audit and bounded diagnostics privately
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
@@ -369,7 +378,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json','native-upgrade-holder-migration.json','native-upgrade-structural-proposal.json','native-upgrade-store-chain-migration.json','native-upgrade-store-call-paths.json','native-upgrade-holder-context.json','native-upgrade-store-transfer.json','native-upgrade-store-membership.json','native-upgrade-linked-geometry.json','native-upgrade-linked-helpers.json','native-upgrade-store-geometry-review.json','native-upgrade-membership-mapped.json','native-upgrade-store-mutation.json','native-upgrade-relocation-benchmark.json','native-upgrade-store-member-reorder.json','native-upgrade-holder-indirect.json')) {
+            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json','native-upgrade-holder-migration.json','native-upgrade-structural-proposal.json','native-upgrade-store-chain-migration.json','native-upgrade-store-call-paths.json','native-upgrade-holder-context.json','native-upgrade-store-transfer.json','native-upgrade-store-membership.json','native-upgrade-linked-geometry.json','native-upgrade-linked-helpers.json','native-upgrade-store-geometry-review.json','native-upgrade-membership-mapped.json','native-upgrade-store-mutation.json','native-upgrade-relocation-benchmark.json','native-upgrade-store-member-reorder.json','native-upgrade-holder-indirect.json','native-upgrade-holder-exact-refs.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
