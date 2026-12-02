@@ -1,0 +1,103 @@
+{
+  "stage": "LGS97",
+  "source": {
+    "run": 46837533637,
+    "job": 143309575697,
+    "commit": "8467859b7ff4dcdaa3fdaf9f3321732cd9816600",
+    "artifact": 15583252071
+  },
+  "tests": [
+    {
+      "name": "read_0_1",
+      "length": 1,
+      "equal": true,
+      "actual_sha256": "e52d9c508c502347344d8c07ad91cbd6068afc75ff6292f062a09ca381c89e71",
+      "expected_sha256": "e52d9c508c502347344d8c07ad91cbd6068afc75ff6292f062a09ca381c89e71"
+    },
+    {
+      "name": "read_1_4",
+      "length": 4,
+      "equal": true,
+      "actual_sha256": "9d70abb23a8cc1ad17f101e80ea2317d1ace1d4e0966bb8a2cc2f5799f2365c4",
+      "expected_sha256": "9d70abb23a8cc1ad17f101e80ea2317d1ace1d4e0966bb8a2cc2f5799f2365c4"
+    },
+    {
+      "name": "read_3_7",
+      "length": 7,
+      "equal": true,
+      "actual_sha256": "5ac60624c2e408b4d138a67f8e0b8f1db23712ecfe8055a9d6fc1a3892f21213",
+      "expected_sha256": "5ac60624c2e408b4d138a67f8e0b8f1db23712ecfe8055a9d6fc1a3892f21213"
+    },
+    {
+      "name": "read_1023_5",
+      "length": 5,
+      "equal": true,
+      "actual_sha256": "5053fea234c47b5e9093d6044180cf932e71720f6e0cc9791c594c533f3cd801",
+      "expected_sha256": "5053fea234c47b5e9093d6044180cf932e71720f6e0cc9791c594c533f3cd801"
+    },
+    {
+      "name": "read_1024_1025",
+      "length": 1025,
+      "equal": true,
+      "actual_sha256": "f9f49d78daa07648ca13ae043399c95ff97cf4a395be3e732924aa9aaf4460e6",
+      "expected_sha256": "f9f49d78daa07648ca13ae043399c95ff97cf4a395be3e732924aa9aaf4460e6"
+    },
+    {
+      "name": "read_159845_8",
+      "length": 8,
+      "equal": true,
+      "actual_sha256": "060bc2f1d14216c05fec22809ab1fa17580c09914643901f805670bfd1247adb",
+      "expected_sha256": "060bc2f1d14216c05fec22809ab1fa17580c09914643901f805670bfd1247adb"
+    },
+    {
+      "name": "read_4097_113",
+      "length": 113,
+      "equal": true,
+      "actual_sha256": "7d83283ac1aa7a3a0fa82e1fc6f2dac0893618bb7863f6a00c2277165feecd28",
+      "expected_sha256": "7d83283ac1aa7a3a0fa82e1fc6f2dac0893618bb7863f6a00c2277165feecd28"
+    },
+    {
+      "name": "read_2_19",
+      "length": 19,
+      "equal": true,
+      "actual_sha256": "70a5240a31d76368ebc7e7ee66436f96985ad39bed01717e3f6a06813035f297",
+      "expected_sha256": "70a5240a31d76368ebc7e7ee66436f96985ad39bed01717e3f6a06813035f297"
+    },
+    {
+      "name": "read_0_159853",
+      "length": 159853,
+      "equal": true,
+      "actual_sha256": "4d796a5ea55c3b732acc06d5e38dcd05a437866d0048a698cbcbe3dbb1d77430",
+      "expected_sha256": "4d796a5ea55c3b732acc06d5e38dcd05a437866d0048a698cbcbe3dbb1d77430"
+    },
+    {
+      "name": "write_full",
+      "length": 159853,
+      "equal": true,
+      "actual_sha256": "e8c22ffd5d48bc07a34aedd9571be57bd0fd803126ad0612a0aabdb2a54bdf11",
+      "expected_sha256": "e8c22ffd5d48bc07a34aedd9571be57bd0fd803126ad0612a0aabdb2a54bdf11"
+    },
+    {
+      "name": "read_frame_payload",
+      "length": 159848,
+      "equal": true,
+      "actual_sha256": "2bf723a5f2a6796c6000a961372afcffdc355c758c48f52277001c2f77dc22a8",
+      "expected_sha256": "2bf723a5f2a6796c6000a961372afcffdc355c758c48f52277001c2f77dc22a8"
+    },
+    {
+      "name": "write_frame",
+      "length": 159853,
+      "equal": true,
+      "actual_sha256": "e8c22ffd5d48bc07a34aedd9571be57bd0fd803126ad0612a0aabdb2a54bdf11",
+      "expected_sha256": "e8c22ffd5d48bc07a34aedd9571be57bd0fd803126ad0612a0aabdb2a54bdf11"
+    }
+  ],
+  "memcpy_hook_calls": 1282,
+  "validation": {
+    "original_arm64_emulated": true,
+    "all_equal": true,
+    "real_save_verified": false,
+    "production_schema_modified": false
+  },
+  "scope": "original ARM64 stream functions and linked virtual tables on synthetic data; host memcpy shim; no original process or real save-file verification"
+}
