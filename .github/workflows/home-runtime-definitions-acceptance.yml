@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 09154bbdae6e8199cdfe5669c30ac8923b9d84de
+  TARGET_SHA: b369c8f3bab44140d541ca65e9eafb38e583fd58
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -88,6 +88,7 @@ jobs:
           Invoke-PrivateStage 'native-upgrade-relations-self-test' { python scripts/runtime/native_upgrade_relations.py }
           Invoke-PrivateStage 'native-upgrade-audit-self-test' { python scripts/runtime/native_upgrade_audit.py }
           Invoke-PrivateStage 'native-upgrade-dataflow-self-test' { python scripts/runtime/native_upgrade_dataflow.py }
+          Invoke-PrivateStage 'native-upgrade-store-evidence-self-test' { python scripts/runtime/native_upgrade_store_evidence.py --self-test }
           Invoke-PrivateStage 'native-upgrade-cfg-self-test' { python scripts/runtime/native_upgrade_cfg_dataflow.py }
           Invoke-PrivateStage 'native-upgrade-evidence-gaps-self-test' { python scripts/runtime/native_upgrade_evidence_gaps.py --self-test }
           Invoke-PrivateStage 'native-upgrade-evidence-gaps-control' {
@@ -123,6 +124,13 @@ jobs:
             python scripts/runtime/native_upgrade_candidates.py --elf $elf --output $report
             if ($LASTEXITCODE -ne 0) { throw 'CFI extraction failed' }
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['manifest']['functions']) > 23; assert len(d['call_graph']) == len(d['manifest']['functions']); assert d['manifest']['cfi_framing']['ending']=='header-indexed'; assert d['approval']=='none'; h=json.load(open(sys.argv[2],encoding='utf-8')); known={(r['rva'],r['end_rva']) for r in h['functions']}; actual={(r['start_rva'],r['end_rva']) for r in d['manifest']['functions']}; assert known <= actual, (len(known),len(known-actual))" $report (Join-Path $audit 'historical-41-fingerprints.json')
+          }
+          Invoke-PrivateStage 'native-upgrade-store-evidence-control' {
+            $report = Join-Path $audit 'native-upgrade-callgraph.json'
+            $out = Join-Path $audit 'native-upgrade-store-evidence.json'
+            python scripts/runtime/native_upgrade_store_evidence.py --report $report --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Store evidence audit failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['function_ranges']==25803; assert len(d['store_role_evidence'])==4; assert all(r['status']=='document-role-match' for r in d['store_role_evidence']); assert d['approval']=='none'" $out
           }
           Invoke-PrivateStage 'upgrade-assistant-self-test' { python scripts/runtime/upgrade_evidence_assistant.py --self-test }
           Invoke-PrivateStage 'upgrade-assistant-baseline' { python scripts/runtime/upgrade_evidence_assistant.py --output $audit }
@@ -203,7 +211,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json')) {
+            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
