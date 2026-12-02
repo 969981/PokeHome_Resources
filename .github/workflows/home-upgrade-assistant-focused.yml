@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: true
 env:
-  TARGET_SHA: 834bc7d8bed697a5fbeaf41ea7812a9bc0a1be83
+  TARGET_SHA: 9ce0c585af29e54127ae25430e443458b115472d
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -213,6 +213,16 @@ jobs:
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['approval']=='none'; assert any(c['vptr']==0x773f90 and c['adjustment']==0x50 and len(c['matched_thunks'])==2 for c in d['candidates']); assert all(c['approval']=='requires-independent-review' for c in d['candidates']); assert d['status']!='unique-structural-candidate' or d['candidates'][0]['vptr']==0x773f90" $out
             if ($LASTEXITCODE -ne 0) { throw 'Secondary structural migration positive control mismatch' }
           }
+          Invoke-PrivateStage 'native-upgrade-holder-migration-self-test' { python scripts/runtime/native_upgrade_holder_migration.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-holder-migration-control' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $db = Join-Path $audit 'native-upgrade-fingerprints.sqlite'
+            $out = Join-Path $audit 'native-upgrade-holder-migration.json'
+            python scripts/runtime/native_upgrade_holder_migration.py --elf $elf --old-db $db --new-db $db --boundaries (Join-Path $audit 'native-upgrade-vptr-boundaries.json') --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Holder sequence migration failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['approval']=='none'; assert len(d['slot_fingerprint_counts'])==7; assert any(c['vptr']==0x773c98 and len(c['matched_slots'])==7 for c in d['candidates']); assert all(c['approval']=='requires-independent-review' for c in d['candidates']); assert d['status']!='unique-sequence-candidate' or d['candidates'][0]['vptr']==0x773c98" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Holder positive control mismatch' }
+          }
           if ($script:failed) { exit 1 }
       - name: Preserve audit and bounded diagnostics privately
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
@@ -234,7 +244,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json')) {
+            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json','native-upgrade-holder-migration.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
