@@ -12,7 +12,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     env:
-      TARGET_SHA: 64687706620f55c66ca22e0492e51e5c21d23afc
+      TARGET_SHA: ebd5e8024a1c1928e152b95abd771c3c90edeb33
       CARGO_INCREMENTAL: '0'
     steps:
       - name: Enable long checkout paths
@@ -110,7 +110,7 @@ jobs:
           $log = Join-Path $env:RUNNER_TEMP 'lgs38-webview.log'
           node tests/browser/portable-desktop-smoke.mjs (Join-Path $extract 'homelive-desktop.exe') (Join-Path $env:RUNNER_TEMP 'lgs38-webview-data') $manifest.protocolVersion --personal *> $log
           $rc = $LASTEXITCODE
-          Select-String -Path $log -Pattern '^PASS [A-Za-z0-9 ·.-]+$' | ForEach-Object { $_.Line }
+          Select-String -Path $log -Pattern '^(PASS|STEP LGS41) [A-Za-z0-9 ·.-]+$' | ForEach-Object { $_.Line }
           if ($rc -ne 0 -or -not (Select-String -Path $log -Pattern '^PASS LGS41 native PersonalData button interaction and query$' -Quiet)) {
             $markers = [ordered]@{
               'CDP_ENDPOINT_UNAVAILABLE' = 'WebView2 CDP endpoint unavailable'
@@ -169,7 +169,7 @@ jobs:
             $log = Join-Path $env:RUNNER_TEMP 'lgs38-installed-webview.log'
             node tests/browser/portable-desktop-smoke.mjs $exe (Join-Path $env:RUNNER_TEMP 'lgs38-installed-data') $manifest.protocolVersion *> $log
             $rc = $LASTEXITCODE
-            Select-String -Path $log -Pattern '^PASS [A-Za-z0-9 ·.-]+$' | ForEach-Object { $_.Line }
+            Select-String -Path $log -Pattern '^(PASS|STEP LGS41) [A-Za-z0-9 ·.-]+$' | ForEach-Object { $_.Line }
             $smokeFailed = $rc -ne 0 -or -not (Select-String -Path $log -Pattern '^PASS Desktop graceful close and native startup log$' -Quiet)
             if ($smokeFailed) {
               $markers = [ordered]@{
