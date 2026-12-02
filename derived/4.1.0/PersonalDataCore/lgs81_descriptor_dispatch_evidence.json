@@ -1,0 +1,326 @@
+{
+  "stage": "LGS81",
+  "source": {
+    "run": 46827172358,
+    "job": 143274977505,
+    "commit": "16342d1ddbb2af990ed9750b4455adba2b274491",
+    "prior_relr": "38242da4495bf62649f2ede633fdc6224c503e20"
+  },
+  "comparators": [
+    {
+      "site": "0x1d09a0",
+      "instructions": [
+        "0x1d0980 b.eq #0x1d0b80",
+        "0x1d0984 mov x19, x1",
+        "0x1d0988 mov x21, x0",
+        "0x1d098c nop ",
+        "0x1d0990 ldr x20, [x23]",
+        "0x1d0994 mov x0, x20",
+        "0x1d0998 ldr x8, [x0, #0x50]!",
+        "0x1d099c ldr x8, [x8]",
+        "0x1d09a0 blr x8",
+        "0x1d09a4 mov x22, x0",
+        "0x1d09a8 bl #0x1d29c4",
+        "0x1d09ac cmp x0, x22",
+        "0x1d09b0 b.eq #0x1d09dc",
+        "0x1d09b4 ldr x22, [x22]",
+        "0x1d09b8 cmp x22, x0",
+        "0x1d09bc ccmp x22, #0, #4, ne",
+        "0x1d09c0 b.ne #0x1d09b4",
+        "0x1d09c4 cbnz x22, #0x1d09d8",
+        "0x1d09c8 add x23, x23, #8",
+        "0x1d09cc cmp x23, x24"
+      ]
+    },
+    {
+      "site": "0x1d0f34",
+      "instructions": [
+        "0x1d0f14 ldp x22, x23, [x8, #0x1e8]",
+        "0x1d0f18 cmp x22, x23",
+        "0x1d0f1c b.eq #0x1d103c",
+        "0x1d0f20 mov x19, x1",
+        "0x1d0f24 ldr x20, [x22]",
+        "0x1d0f28 mov x0, x20",
+        "0x1d0f2c ldr x8, [x0, #0x50]!",
+        "0x1d0f30 ldr x8, [x8]",
+        "0x1d0f34 blr x8",
+        "0x1d0f38 mov x21, x0",
+        "0x1d0f3c bl #0x1d29c4",
+        "0x1d0f40 cmp x0, x21",
+        "0x1d0f44 b.eq #0x1d0f78",
+        "0x1d0f48 nop ",
+        "0x1d0f4c nop ",
+        "0x1d0f50 ldr x21, [x21]",
+        "0x1d0f54 cmp x21, x0",
+        "0x1d0f58 ccmp x21, #0, #4, ne",
+        "0x1d0f5c b.ne #0x1d0f50",
+        "0x1d0f60 cbnz x21, #0x1d0f74"
+      ]
+    },
+    {
+      "site": "0x1d1d94",
+      "instructions": [
+        "0x1d1d74 ldr x8, [x8]",
+        "0x1d1d78 ldp x23, x24, [x8, #0x1e8]",
+        "0x1d1d7c cmp x23, x24",
+        "0x1d1d80 b.eq #0x1d1e30",
+        "0x1d1d84 ldr x20, [x23]",
+        "0x1d1d88 mov x0, x20",
+        "0x1d1d8c ldr x8, [x0, #0x50]!",
+        "0x1d1d90 ldr x8, [x8]",
+        "0x1d1d94 blr x8",
+        "0x1d1d98 mov x21, x0",
+        "0x1d1d9c bl #0x1d29c4",
+        "0x1d1da0 cmp x0, x21",
+        "0x1d1da4 b.eq #0x1d1dd8",
+        "0x1d1da8 nop ",
+        "0x1d1dac nop ",
+        "0x1d1db0 ldr x21, [x21]",
+        "0x1d1db4 cmp x21, x0",
+        "0x1d1db8 ccmp x21, #0, #4, ne",
+        "0x1d1dbc b.ne #0x1d1db0",
+        "0x1d1dc0 cbnz x21, #0x1d1dd4"
+      ]
+    }
+  ],
+  "descriptor_dispatch": [
+    {
+      "path": 1,
+      "receiver_offset": "0x50",
+      "vptr": "0x77ba38",
+      "slot": 0,
+      "target": "0x1e0c54"
+    },
+    {
+      "path": 2,
+      "receiver_offset": "0x50",
+      "vptr": "0x77b5f0",
+      "slot": 0,
+      "target": "0x1d5044"
+    },
+    {
+      "path": 3,
+      "receiver_offset": "0x50",
+      "vptr": "0x77bb60",
+      "slot": 0,
+      "target": "0x1e27d8"
+    },
+    {
+      "path": 4,
+      "receiver_offset": "0x50",
+      "vptr": "0x77ad40",
+      "slot": 0,
+      "target": "0x1c7794"
+    },
+    {
+      "path": 5,
+      "receiver_offset": "0x50",
+      "vptr": "0x77bcc0",
+      "slot": 0,
+      "target": "0x1e45b0"
+    },
+    {
+      "path": 6,
+      "receiver_offset": "0x50",
+      "vptr": "0x77bda8",
+      "slot": 0,
+      "target": "0x1e98e8"
+    },
+    {
+      "path": 7,
+      "receiver_offset": "0x50",
+      "vptr": "0x77b728",
+      "slot": 0,
+      "target": "0x1d652c"
+    },
+    {
+      "path": 8,
+      "receiver_offset": "0x50",
+      "vptr": "0x77c140",
+      "slot": 0,
+      "target": "0x1eba3c"
+    },
+    {
+      "path": 9,
+      "receiver_offset": "0x50",
+      "vptr": "0x77c228",
+      "slot": 0,
+      "target": "0x1ec900"
+    },
+    {
+      "path": 10,
+      "receiver_offset": "0x50",
+      "vptr": "0x77c310",
+      "slot": 0,
+      "target": "0x1edbb4"
+    }
+  ],
+  "hash_key_copy": {
+    "entry": "0x4e927c",
+    "instructions": [
+      "0x4e927c ldp x9, x10, [x0]",
+      "0x4e9280 stp x9, x10, [x8]",
+      "0x4e9284 ldr x9, [x0, #0x10]",
+      "0x4e9288 stp x9, xzr, [x8, #0x10]",
+      "0x4e928c ret "
+    ],
+    "semantics": "copies three 64-bit fields to X8 result and clears fourth; not a hash calculation"
+  },
+  "hash_owner_initialization": {
+    "site": "0x1f90e4",
+    "instruction": "stp xzr, xzr, [x19, #0x110]",
+    "semantics": "zero initializes bucket pointer and count, nonempty production not proved"
+  },
+  "base_constructor": {
+    "entry": "0x10090",
+    "instructions": [
+      "0x10090 stp x29, x30, [sp, #-0x40]!",
+      "0x10094 str x23, [sp, #0x10]",
+      "0x10098 stp x22, x21, [sp, #0x20]",
+      "0x1009c stp x20, x19, [sp, #0x30]",
+      "0x100a0 mov x29, sp",
+      "0x100a4 str xzr, [x0, #0x38]",
+      "0x100a8 adrp x8, #0x79f000",
+      "0x100ac mov x19, x0",
+      "0x100b0 ldr x8, [x8, #0x690]",
+      "0x100b4 str wzr, [x0, #0x40]",
+      "0x100b8 mrs x9, tpidr_el0",
+      "0x100bc ands x22, x9, #-0x2000",
+      "0x100c0 stp xzr, xzr, [x0, #0x10]",
+      "0x100c4 add x8, x8, #0x10",
+      "0x100c8 stp xzr, xzr, [x0, #0x20]",
+      "0x100cc str wzr, [x0, #0x30]",
+      "0x100d0 str x8, [x0]",
+      "0x100d4 b.eq #0x100ec",
+      "0x100d8 ldr x8, [x22, #0x98]",
+      "0x100dc cbz x8, #0x100f0",
+      "0x100e0 add x8, x22, x8, lsl #3",
+      "0x100e4 ldr x8, [x8, #0x10]",
+      "0x100e8 b #0x100f0",
+      "0x100ec mov x8, xzr",
+      "0x100f0 adrp x9, #0x79f000",
+      "0x100f4 mov x23, x19",
+      "0x100f8 ldr x9, [x9, #0x7b0]",
+      "0x100fc str xzr, [x19, #0x58]",
+      "0x10100 add x10, x9, #0x90",
+      "0x10104 str x10, [x23, #0x50]!",
+      "0x10108 add x10, x9, #0x10",
+      "0x1010c stp x10, x8, [x19]",
+      "0x10110 add x8, x9, #0x50",
+      "0x10114 str x8, [x19, #0x48]",
+      "0x10118 ldr x8, [x22, #0x98]",
+      "0x1011c cmp x8, #0x10",
+      "0x10120 b.eq #0x101e8",
+      "0x10124 adrp x9, #0x79f000",
+      "0x10128 add x8, x22, x8, lsl #3",
+      "0x1012c mov w1, #0x68",
+      "0x10130 ldr x9, [x9, #0x7d0]",
+      "0x10134 mov w2, #8",
+      "0x10138 ldr x9, [x9]",
+      "0x1013c ldr x21, [x9, #8]",
+      "0x10140 str x21, [x8, #0x18]",
+      "0x10144 mov x0, x21",
+      "0x10148 ldr x8, [x22, #0x98]",
+      "0x1014c add x8, x8, #1",
+      "0x10150 str x8, [x22, #0x98]",
+      "0x10154 ldr x8, [x21]",
+      "0x10158 ldr x8, [x8, #0x10]",
+      "0x1015c blr x8",
+      "0x10160 cbz x0, #0x101ec",
+      "0x10164 adrp x8, #0x79f000",
+      "0x10168 mov x20, x0",
+      "0x1016c ldr x8, [x8, #0x7d8]",
+      "0x10170 str xzr, [x0, #0x38]",
+      "0x10174 str wzr, [x0, #0x40]",
+      "0x10178 add x9, x8, #0x48",
+      "0x1017c add x8, x8, #0x10",
+      "0x10180 str wzr, [x0, #0x30]",
+      "0x10184 str x23, [x0, #0x60]",
+      "0x10188 stp xzr, xzr, [x0, #0x50]",
+      "0x1018c str x9, [x0, #0x48]!"
+    ],
+    "semantics": "initializes +0x58 to zero; then requests 0x68 byte allocation, begins constructing object with backlink to outer +0x50; bounded prefix does not establish final publication"
+  },
+  "candidate_member_accesses": [
+    {
+      "offset": "0x58",
+      "instructions": [
+        "0x1c09d0 str xzr, [x19, #0x58]",
+        "0x1c2370 str xzr, [x19, #0x58]",
+        "0x1c2ae8 str xzr, [x19, #0x58]",
+        "0x1c364c str x8, [x19, #0x58]",
+        "0x1c3ea4 str x8, [x19, #0x58]",
+        "0x1c4620 str x8, [x19, #0x58]",
+        "0x1c4ad8 str x8, [x19, #0x58]",
+        "0x1c5414 str xzr, [x0, #0x58]",
+        "0x1c5484 str xzr, [x0, #0x58]",
+        "0x1c76c0 str xzr, [x19, #0x58]",
+        "0x1cb04c str x8, [x19, #0x58]",
+        "0x1cc344 str xzr, [x19, #0x58]",
+        "0x1ce180 str xzr, [x19, #0x58]",
+        "0x1d0128 str x1, [x19, #0x58]",
+        "0x1d04dc str x8, [x19, #0x58]",
+        "0x1d3488 str xzr, [x19, #0x58]",
+        "0x1d4f8c str xzr, [x19, #0x58]",
+        "0x1d6474 str xzr, [x19, #0x58]",
+        "0x1d9f0c str x0, [x19, #0x58]",
+        "0x1de778 str x8, [x19, #0x58]",
+        "0x1de934 str x8, [x19, #0x58]",
+        "0x1ded6c str x9, [x28, #0x58]",
+        "0x1df10c str x9, [x28, #0x58]",
+        "0x1df4ac str x9, [x28, #0x58]",
+        "0x1df84c str x9, [x28, #0x58]",
+        "0x1dfbd8 str x9, [x28, #0x58]",
+        "0x1e0b84 str xzr, [x19, #0x58]",
+        "0x1e25c8 str xzr, [x19, #0x58]",
+        "0x1e2628 str x0, [x19, #0x58]",
+        "0x1e2758 str x0, [x19, #0x58]",
+        "0x1e2948 str x0, [x19, #0x58]",
+        "0x1e2b2c str xzr, [x19, #0x58]",
+        "0x1e44e0 str xzr, [x19, #0x58]",
+        "0x1e9630 str xzr, [x19, #0x58]",
+        "0x1e9710 str xzr, [x19, #0x58]",
+        "0x1eaec4 str xzr, [x19, #0x58]",
+        "0x1eaf50 str xzr, [x19, #0x58]",
+        "0x1eb394 str xzr, [x19, #0x58]",
+        "0x1eb984 str xzr, [x19, #0x58]",
+        "0x1ec848 str xzr, [x19, #0x58]",
+        "0x1edae4 str xzr, [x19, #0x58]",
+        "0x1f473c str xzr, [x19, #0x58]",
+        "0x1fe404 str x8, [x19, #0x58]",
+        "0x1fe83c str x8, [x19, #0x58]",
+        "0x1ff300 str x8, [x19, #0x58]",
+        "0x1ff740 str x8, [x19, #0x58]"
+      ]
+    },
+    {
+      "offset": "0x110",
+      "instructions": [
+        "0x1f960c ldr x12, [x0, #0x110]",
+        "0x1f98d4 ldr x11, [x19, #0x110]",
+        "0x1f9dc0 ldr x11, [x19, #0x110]",
+        "0x1f9dd4 ldr x11, [x19, #0x110]",
+        "0x1f9de0 ldr x11, [x19, #0x110]",
+        "0x1f9dec ldr x11, [x19, #0x110]",
+        "0x1f9e04 ldr x10, [x19, #0x110]"
+      ]
+    },
+    {
+      "offset": "0x118",
+      "instructions": [
+        "0x1cb8a4 str xzr, [x19, #0x118]",
+        "0x1cbacc ldr x8, [x19, #0x118]",
+        "0x1cbb88 str xzr, [x19, #0x118]",
+        "0x1f95a8 ldr x9, [x0, #0x118]",
+        "0x1f9abc ldr x9, [x0, #0x118]",
+        "0x1f9d94 ldr x10, [x19, #0x118]"
+      ]
+    }
+  ],
+  "validation": {
+    "descriptor_dispatch_count": 10,
+    "descriptor_return_identity": "unresolved",
+    "runtime": false,
+    "production_schema_modified": false
+  }
+}
