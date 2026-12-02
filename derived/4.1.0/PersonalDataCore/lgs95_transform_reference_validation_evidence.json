@@ -1,0 +1,260 @@
+{
+  "stage": "LGS95",
+  "source": {
+    "run": 46834861804,
+    "job": 143300698478,
+    "commit": "f1195d12dd3b16ff69d6ef2ba5c4dae7fc704e22"
+  },
+  "reference_model": {
+    "seed": "0x18af83a1",
+    "first_words": [
+      "0x18af83a1",
+      "0x5531b906",
+      "0xea295ef0",
+      "0xd689a028"
+    ],
+    "frame_length": 159853,
+    "roundtrip": true,
+    "chunk_equivalence": true,
+    "seek_checks": [
+      {
+        "offset": 0,
+        "length": 1,
+        "pass": true
+      },
+      {
+        "offset": 1,
+        "length": 4,
+        "pass": true
+      },
+      {
+        "offset": 3,
+        "length": 7,
+        "pass": true
+      },
+      {
+        "offset": 5,
+        "length": 1000,
+        "pass": true
+      },
+      {
+        "offset": 1023,
+        "length": 5,
+        "pass": true
+      },
+      {
+        "offset": 1024,
+        "length": 1025,
+        "pass": true
+      },
+      {
+        "offset": 159845,
+        "length": 8,
+        "pass": true
+      },
+      {
+        "offset": 4097,
+        "length": 113,
+        "pass": true
+      },
+      {
+        "offset": 2,
+        "length": 19,
+        "pass": true
+      }
+    ],
+    "synthetic_frame_sha256": "4d796a5ea55c3b732acc06d5e38dcd05a437866d0048a698cbcbe3dbb1d77430",
+    "synthetic_transformed_sha256": "e8c22ffd5d48bc07a34aedd9571be57bd0fd803126ad0612a0aabdb2a54bdf11",
+    "scope": "reference model tests, not original ARM64 execution or real save-file verification"
+  },
+  "initialization": {
+    "transform_address_point": "0x77ad98",
+    "buffer_address_point": "0x77add8",
+    "outer_wrapper_address_point": "0x77ae20",
+    "transform_offset_from_wrapper": 8,
+    "buffer_offset_from_transform": 16,
+    "state_word_index": "0x30",
+    "initial_state": "0x38",
+    "current_state": "0x3c",
+    "origin": "0x40",
+    "scope": "stack stores and virtual getters statically observed; original instruction execution pending"
+  },
+  "contexts": {
+    "0x1d5304": [
+      "0x1d5304 mov x9, xzr",
+      "0x1d5308 adrp x11, #0x7a2000",
+      "0x1d530c mov x0, sp",
+      "0x1d5310 ldr x11, [x11, #0x5c0]",
+      "0x1d5314 str x10, [sp, #0x28]",
+      "0x1d5318 adrp x10, #0x77a000",
+      "0x1d531c add x10, x10, #0xd88",
+      "0x1d5320 ldr x1, [x22]",
+      "0x1d5324 stp xzr, x9, [sp, #0x38]",
+      "0x1d5328 ldr x2, [x21]",
+      "0x1d532c strb wzr, [sp, #0x30]",
+      "0x1d5330 str xzr, [sp, #0x48]",
+      "0x1d5334 add x9, x11, #0x10",
+      "0x1d5338 add x10, x10, #0x10",
+      "0x1d533c stp x9, x8, [sp, #0x18]",
+      "0x1d5340 stp x10, xzr, [sp, #8]",
+      "0x1d5344 bl #0x1c8220",
+      "0x1d5348 mov x21, x1",
+      "0x1d534c and x23, x0, #0xffffffffffffff00",
+      "0x1d5350 and x22, x0, #0xff",
+      "0x1d5354 b #0x1d52b8"
+    ],
+    "0x1d55a0": [
+      "0x1d55a0 mov x8, xzr",
+      "0x1d55a4 str x10, [sp, #0x28]",
+      "0x1d55a8 adrp x10, #0x7a2000",
+      "0x1d55ac adrp x11, #0x7a2000",
+      "0x1d55b0 ldr x10, [x10, #0x5c0]",
+      "0x1d55b4 strb wzr, [sp, #0x30]",
+      "0x1d55b8 mov x0, sp",
+      "0x1d55bc ldr x11, [x11, #0x5c8]",
+      "0x1d55c0 stp xzr, x8, [sp, #0x38]",
+      "0x1d55c4 add x8, x10, #0x10",
+      "0x1d55c8 str xzr, [sp, #0x48]",
+      "0x1d55cc stp x8, x9, [sp, #0x18]",
+      "0x1d55d0 add x8, x11, #0x10",
+      "0x1d55d4 stp x8, xzr, [sp, #8]",
+      "0x1d55d8 bl #0x1c8ae4",
+      "0x1d55dc and x8, x0, #0xff",
+      "0x1d55e0 cmp x8, #4",
+      "0x1d55e4 b.ne #0x1d55f8",
+      "0x1d55e8 lsr x8, x0, #0x20",
+      "0x1d55ec cbz x8, #0x1d5610",
+      "0x1d55f0 and x8, x0, #0xff0000",
+      "0x1d55f4 cbz x8, #0x1d5610",
+      "0x1d55f8 ldr x0, [x20, #0x58]",
+      "0x1d55fc cbz x0, #0x1d5610",
+      "0x1d5600 ldr x8, [x0]",
+      "0x1d5604 mov x1, x23",
+      "0x1d5608 ldr x8, [x8, #0x58]",
+      "0x1d560c blr x8",
+      "0x1d5610 mov x0, x20",
+      "0x1d5614 mov x1, x24",
+      "0x1d5618 mov x2, x22",
+      "0x1d561c mov x3, x21",
+      "0x1d5620 bl #0x1d5630",
+      "0x1d5624 b #0x1d5550"
+    ],
+    "0x1d57b0": [
+      "0x1d57b0 adrp x10, #0x7a2000",
+      "0x1d57b4 adrp x11, #0x7a2000",
+      "0x1d57b8 ldr x10, [x10, #0x5c0]",
+      "0x1d57bc str x21, [sp, #0x28]",
+      "0x1d57c0 mov x0, sp",
+      "0x1d57c4 ldr x11, [x11, #0x5c8]",
+      "0x1d57c8 ldr x1, [x20]",
+      "0x1d57cc stp xzr, x9, [sp, #0x38]",
+      "0x1d57d0 ldr x2, [x19]",
+      "0x1d57d4 strb wzr, [sp, #0x30]",
+      "0x1d57d8 str xzr, [sp, #0x48]",
+      "0x1d57dc add x9, x10, #0x10",
+      "0x1d57e0 add x10, x11, #0x10",
+      "0x1d57e4 stp x9, x8, [sp, #0x18]",
+      "0x1d57e8 stp x10, xzr, [sp, #8]",
+      "0x1d57ec bl #0x1c8dd0"
+    ],
+    "0x1d5910": [
+      "0x1d5910 adrp x11, #0x7a2000",
+      "0x1d5914 add x0, sp, #8",
+      "0x1d5918 ldr x11, [x11, #0x5c0]",
+      "0x1d591c str x9, [sp, #0x30]",
+      "0x1d5920 adrp x9, #0x77a000",
+      "0x1d5924 add x9, x9, #0xd88",
+      "0x1d5928 ldr x1, [x21]",
+      "0x1d592c stp xzr, x10, [sp, #0x40]",
+      "0x1d5930 ldr x2, [x20]",
+      "0x1d5934 strb wzr, [sp, #0x38]",
+      "0x1d5938 str xzr, [sp, #0x50]",
+      "0x1d593c add x10, x11, #0x10",
+      "0x1d5940 add x9, x9, #0x10",
+      "0x1d5944 stp x10, x8, [sp, #0x20]",
+      "0x1d5948 stp x9, xzr, [sp, #0x10]",
+      "0x1d594c bl #0x1c8dd0"
+    ],
+    "0x1c7c80": [
+      "0x1c7c80 ret ",
+      "0x1c7c84 b #0x700",
+      "0x1c7c88 udf #0",
+      "0x1c7c8c udf #0"
+    ],
+    "0x1c8170": [
+      "0x1c8170 add x0, x0, #0x10",
+      "0x1c8174 ret ",
+      "0x1c8178 add x0, x0, #0x10",
+      "0x1c817c ret "
+    ],
+    "0x1c8db8": [
+      "0x1c8db8 ret ",
+      "0x1c8dbc b #0x700",
+      "0x1c8dc0 add x0, x0, #8",
+      "0x1c8dc4 ret ",
+      "0x1c8dc8 add x0, x0, #8",
+      "0x1c8dcc ret "
+    ],
+    "0x1d4c30": [
+      "0x1d4c30 sub sp, sp, #0x50",
+      "0x1d4c34 stp x29, x30, [sp, #0x30]",
+      "0x1d4c38 stp x20, x19, [sp, #0x40]",
+      "0x1d4c3c add x29, sp, #0x30",
+      "0x1d4c40 mov x8, xzr",
+      "0x1d4c44 add x19, x0, #0x60",
+      "0x1d4c48 mov w9, #0x4ba",
+      "0x1d4c4c nop ",
+      "0x1d4c50 ldr x10, [x19]",
+      "0x1d4c54 subs x9, x9, #2",
+      "0x1d4c58 add x10, x10, x8",
+      "0x1d4c5c strh wzr, [x10, #0x80]",
+      "0x1d4c60 stp xzr, xzr, [x10, #0x70]",
+      "0x1d4c64 stp xzr, xzr, [x10, #0x60]",
+      "0x1d4c68 stp xzr, xzr, [x10, #0x50]",
+      "0x1d4c6c stp xzr, xzr, [x10, #0x40]",
+      "0x1d4c70 stp xzr, xzr, [x10, #0x30]",
+      "0x1d4c74 stp xzr, xzr, [x10, #0x20]",
+      "0x1d4c78 stp xzr, xzr, [x10, #0x10]",
+      "0x1d4c7c stp xzr, xzr, [x10]",
+      "0x1d4c80 ldr x10, [x19]",
+      "0x1d4c84 add x10, x10, x8",
+      "0x1d4c88 add x8, x8, #0x108",
+      "0x1d4c8c strh wzr, [x10, #0x104]",
+      "0x1d4c90 stur xzr, [x10, #0xfc]",
+      "0x1d4c94 stur xzr, [x10, #0xf4]",
+      "0x1d4c98 stur xzr, [x10, #0xec]",
+      "0x1d4c9c stur xzr, [x10, #0xe4]",
+      "0x1d4ca0 stur xzr, [x10, #0xdc]",
+      "0x1d4ca4 stur xzr, [x10, #0xd4]",
+      "0x1d4ca8 stur xzr, [x10, #0xcc]",
+      "0x1d4cac stur xzr, [x10, #0xc4]",
+      "0x1d4cb0 stur xzr, [x10, #0xbc]",
+      "0x1d4cb4 stur xzr, [x10, #0xb4]",
+      "0x1d4cb8 stur xzr, [x10, #0xac]",
+      "0x1d4cbc stur xzr, [x10, #0xa4]",
+      "0x1d4cc0 stur xzr, [x10, #0x9c]",
+      "0x1d4cc4 stur xzr, [x10, #0x94]",
+      "0x1d4cc8 stur xzr, [x10, #0x8c]",
+      "0x1d4ccc stur xzr, [x10, #0x84]",
+      "0x1d4cd0 b.ne #0x1d4c50",
+      "0x1d4cd4 ldr x8, [x19]",
+      "0x1d4cd8 adrp x0, #0x7a2000",
+      "0x1d4cdc add x8, x8, #0x26, lsl #12",
+      "0x1d4ce0 add x8, x8, #0xfe8",
+      "0x1d4ce4 stp xzr, xzr, [x8, #0x70]",
+      "0x1d4ce8 stp xzr, xzr, [x8, #0x60]",
+      "0x1d4cec stp xzr, xzr, [x8, #0x50]",
+      "0x1d4cf0 stp xzr, xzr, [x8, #0x40]",
+      "0x1d4cf4 stp xzr, xzr, [x8, #0x30]",
+      "0x1d4cf8 stp xzr, xzr, [x8, #0x20]",
+      "0x1d4cfc stp xzr, xzr, [x8, #0x10]",
+      "0x1d4d00 stp xzr, xzr, [x8]"
+    ]
+  },
+  "validation": {
+    "reference_model_passed": true,
+    "original_arm64_execution": false,
+    "real_save_verified": false,
+    "production_schema_modified": false
+  }
+}
