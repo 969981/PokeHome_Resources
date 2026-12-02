@@ -479,6 +479,53 @@ def constructor_caller_evidence(raw, constructors, refs, owner, providers):
         "Complete bodies capped at 16 KiB per caller; local instruction windows are not path-sensitive.",
         "A shared getter address may occur in several modes; counts are not unique call sites."]}
 
+def initializer_evidence(raw, constructors, callers, refs, owner):
+    """Recover the common initialization caller and its incoming edge.
+    Record per-mode object registration candidates without assigning field semantics.
+    """
+    from audit_home41_save_serializers import Elf
+    from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+    e=Elf(raw)
+    md=Cs(CS_ARCH_ARM64,CS_MODE_ARM)
+    md.detail=True
+    def decode(lo,hi):
+        return [{"pc":i.address,"mnemonic":i.mnemonic,"operands":i.op_str,"bytes_le":i.bytes.hex()}
+                for i in md.disasm(e.read(lo,hi-lo),lo)]
+    common={tuple(x["fde"]) for x in callers["edges"] if x["fde"]}
+    if len(common)!=1:
+        raise ValueError("expected one common provider initialization FDE")
+    f=list(common)[0]
+    edges=sorted(callers["edges"],key=lambda x:x["pc"])
+    modes=[x["modes"][0] for x in edges]
+    if modes!=[0,1,2,4,3,5,7]:
+        raise ValueError("provider order changed")
+    incoming=[]
+    for x in refs[f[0]]:
+        p=x["pc"]
+        parent=owner(p)
+        code=decode(*parent) if parent and parent[1]-parent[0]<=0x4000 else []
+        incoming.append(dict(x,fde=parent,complete_decode=bool(code) and len(code)*4==parent[1]-parent[0],
+            instructions=code,window=decode(max(parent[0],p-0x50),min(parent[1],p+0x50)) if parent else [],
+            incoming=[dict(y,fde=owner(y["pc"])) for y in refs[parent[0]]] if parent else []))
+    rows=[]
+    for c in constructors["functions"]:
+        instructions=c["decoded"]
+        # Identify exact direct edges and indirect dispatches anywhere in each constructor.
+        direct=[]
+        for t,sites in refs.items():
+            for site in sites:
+                if c["fde"][0]<=site["pc"]<c["fde"][1]:
+                    direct.append(dict(site,target=t))
+        direct.sort(key=lambda x:x["pc"])
+        indirect=[i for i in instructions if i["mnemonic"] in ("blr","br")]
+        stores=[i for i in instructions if i["mnemonic"] in ("str","stur","stp","strb","strh")]
+        rows.append({"mode":c["modes"][0],"fde":c["fde"],"direct_edges":direct,
+            "indirect_edges":indirect,"store_instructions":stores,
+            "prologue":instructions[:16],"epilogue":instructions[-16:]})
+    return {"initializer_fde":f,"initialization_order":modes,"incoming":incoming,"constructor_shapes":rows,
+            "limitations":["Common X0 argument is not yet a confirmed registry pointer.",
+                "Store inventory is syntactic; receiver provenance and registration semantics remain unproven."]}
+
 def run(path):
     raw=path.read_bytes()
     if hashlib.sha256(raw).hexdigest()!=SHA:
@@ -536,6 +583,7 @@ def run(path):
     dynamic=dynamic_provider_evidence(raw,owner)
     constructors=constructor_evidence(raw,dynamic,refs,owner)
     caller_evidence=constructor_caller_evidence(raw,constructors,refs,owner,providers)
+    initializer=initializer_evidence(raw,constructors,caller_evidence,refs,owner)
     return {"elf_sha256":SHA,"fde_count":len(bounds),"providers":providers,
             "slot_dispatch_scan":slot_dispatch,
             "provider_identity_evidence":identity,
@@ -543,6 +591,7 @@ def run(path):
             "dynamic_provider_evidence":dynamic,
             "constructor_evidence":constructors,
             "constructor_caller_evidence":caller_evidence,
+            "initializer_evidence":initializer,
             "known_wrappers":known,"field19_wrapper_candidates":candidates,
             "limitations":["Direct B/BL references only; indirect callers are not exhaustive.",
              "FDE ranges describe unwind coverage, not authoritative function names.",
@@ -559,6 +608,9 @@ def main():
     a.out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({"elf_sha256":SHA,"fde_count":report["fde_count"],
       "provider_count":len(report["providers"]),
+      "initializer_summary":{"fde":report["initializer_evidence"]["initializer_fde"],"order":report["initializer_evidence"]["initialization_order"],
+        "incoming":[{"pc":x["pc"],"kind":x["kind"],"fde":x["fde"],"complete_decode":x["complete_decode"],"window":x["window"],"incoming_count":len(x["incoming"])} for x in report["initializer_evidence"]["incoming"]],
+        "constructor_shapes":[{"mode":x["mode"],"direct_edges":x["direct_edges"],"indirect_edges":x["indirect_edges"],"prologue":x["prologue"],"epilogue":x["epilogue"]} for x in report["initializer_evidence"]["constructor_shapes"]]},
       "caller_summary":{"edges":[{"modes":x["modes"],"pc":x["pc"],"kind":x["kind"],"fde":x["fde"],"window":x.get("window",[])} for x in report["constructor_caller_evidence"]["edges"]],
         "caller_bodies":[{"fde":x["fde"],"complete_decode":x["complete_decode"],"incoming":len(x["incoming"])} for x in report["constructor_caller_evidence"]["caller_bodies"]],
         "getter_direct_references":[{"mode":x["mode"],"slot":x["slot"],"getter":x["getter"],"direct_callers":len(x["direct_callers"])} for x in report["constructor_caller_evidence"]["getter_direct_references"]]},
