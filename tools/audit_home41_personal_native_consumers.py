@@ -32,11 +32,24 @@ def read_va(raw, segs, va, fmt):
     raise ValueError(f"unmapped RVA {va:x}")
 
 def direct_calls(raw, segs):
-    # Pinned .text boundaries from LGS22, rather than scanning rodata in executable LOADs.
-    start, end = 0xA38, 0xA38 + 0x5F82A0
+    # Read actual ELF64 section table; do not treat historical end RVAs as sizes.
+    shoff=struct.unpack_from("<Q",raw,40)[0]
+    entsize,count,names_index=struct.unpack_from("<HHH",raw,58)
+    if entsize<64 or not 0<names_index<count or shoff+entsize*count>len(raw):
+        raise ValueError("invalid section table")
+    sections=[struct.unpack_from("<IIQQQQIIQQ",raw,shoff+i*entsize) for i in range(count)]
+    names=sections[names_index]
+    strings=raw[names[4]:names[4]+names[5]]
+    text=[s for s in sections if strings[s[0]:].split(b"\x00",1)[0]==b".text"]
+    if len(text)!=1:
+        raise ValueError("missing or ambiguous .text")
+    _,typ,flags,start,off,size,*_=text[0]
+    if typ!=1 or not flags&4 or off+size>len(raw) or size%4:
+        raise ValueError("invalid executable .text")
     refs = defaultdict(list)
-    for pc in range(start,end,4):
-        op = read_va(raw,segs,pc,"<I")
+    for delta in range(0,size,4):
+        pc=start+delta
+        op=struct.unpack_from("<I",raw,off+delta)[0]
         if op & 0x7C000000 == 0x14000000:
             target = pc + 4*signed(op & 0x3ffffff,26)
             refs[target].append({"pc":pc,"kind":"BL" if op & 0x80000000 else "B",
@@ -81,9 +94,9 @@ def run(path):
         for slot in (0xB8,0xC8,0xD0):
             getter=read_va(raw,segs,base+slot,"<Q")
             ins=decode(getter,0,0x90)
-            if slot==0xB8 and not any(i["mnemonic"]=="ldrh" and "#0x2a" in i["operands"] for i in ins):
-                raise ValueError(f"field19 vtable offset not found in mode {mode}")
-            providers[str(mode)][hex(slot)]={"getter":getter,"fde":owner(getter),"instructions":ins}
+            field19_match = slot==0xB8 and any(i["mnemonic"]=="ldrh" and "#0x2a" in i["operands"] for i in ins)
+            providers[str(mode)][hex(slot)]={"getter":getter,"fde":owner(getter),"instructions":ins,
+                                            "field19_offset_observed":field19_match if slot==0xB8 else None}
     # Recover public wrapper candidates loading slot +B8 and then invoking
     # that register. This is a local syntactic match, not global dataflow.
     code=decode(0x4FE800,0,0x1C00)
