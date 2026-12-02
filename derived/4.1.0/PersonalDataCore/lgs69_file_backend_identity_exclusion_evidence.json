@@ -1,0 +1,184 @@
+{
+  "stage": "LGS69",
+  "baseline": "00c42e6fe24d87b96c6ea29a0d240b83e0ef0cf8",
+  "source": {
+    "commit": "ae26e1cdd21ec3b248e082a120c3936b5337bb4d",
+    "path": "57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf",
+    "blob": "1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28",
+    "decoded_size": 8261352
+  },
+  "method": "Pinned original ELF reread, PT_LOAD address translation, raw ARM64 words, direct B/BL scan, .rela.plt dynamic symbol resolution, signed vtable headers. Manual local dataflow; no independent Capstone or runtime.",
+  "allocation": {
+    "outer": {
+      "request": 232,
+      "site": "0x2EDDE0",
+      "words": [
+        "0x2EDDD0:52801d01",
+        "0x2EDDD4:aa1503e0",
+        "0x2EDDD8:52800102",
+        "0x2EDDDC:f9400908",
+        "0x2EDDE0:d63f0100",
+        "0x2EDE14:94000fe5"
+      ],
+      "constructor": "0x2F1DA8"
+    },
+    "inner": {
+      "request": 104,
+      "site": "0x2F1E24",
+      "words": [
+        "0x2F1E14:f9400028",
+        "0x2F1E18:f9400908",
+        "0x2F1E1C:52800d01",
+        "0x2F1E20:aa1403e0",
+        "0x2F1E24:d63f0100"
+      ],
+      "aliases": [
+        "0x2F1E40:aa0003f6",
+        "0x2F1E44:aa0003f7",
+        "0x2F1E50:aa0003f5",
+        "0x2F1E6C:f8040edf",
+        "0x2F1E70:f8008eff",
+        "0x2F1E88:aa1703e0",
+        "0x2F1E8C:9400093a"
+      ],
+      "layout": [
+        {
+          "offset": 0,
+          "role": "pointer write at 0x2F1E84"
+        },
+        {
+          "offset": 8,
+          "role": "primary VPtr: X23 = allocation base + 8"
+        },
+        {
+          "offset": 16,
+          "role": "secondary VPtr: X21 = allocation base, +16 store"
+        },
+        {
+          "offset": 24,
+          "role": "8-byte zero"
+        },
+        {
+          "offset": 32,
+          "role": "32-bit -1"
+        },
+        {
+          "offset": 36,
+          "role": "1-byte zero"
+        },
+        {
+          "offset": 64,
+          "role": "mutex receiver X22 advanced by 64; InitializeMutex call 0x2F1ECC"
+        }
+      ],
+      "note": "Requested sizes only; allocator actual extent and exact C++ names not established."
+    }
+  },
+  "vptr": {
+    "initial": [
+      "0x785D70",
+      "0x785DE0"
+    ],
+    "later": [
+      "0x7858E0",
+      "0x785970"
+    ],
+    "later_stores": [
+      "0x2F1EE4:f90002e9",
+      "0x2F1EE8:f9000aa8"
+    ],
+    "signed_offset_to_top": {
+      "0x785970": -8,
+      "0x785A50": -8,
+      "0x785DE0": -8
+    },
+    "other_candidates": {
+      "addresses": [
+        "0x7859C0",
+        "0x785A50"
+      ],
+      "status": "unresolved",
+      "scan": "No direct unshifted ADRP+ADD address point/header candidate in 40-byte bounded same-page scan; GOT, indirect, and other constructions excluded."
+    }
+  },
+  "path": {
+    "entry": "0x2F48A8",
+    "direct_calls": [
+      "0x2F4814",
+      "0x2F4864",
+      "0x2F4BFC",
+      "0x2F4C64"
+    ],
+    "imports": [
+      {
+        "plt": "0x5F6270",
+        "got": "0x7A80A0",
+        "symbol": "strlen"
+      },
+      {
+        "plt": "0x5F6320",
+        "got": "0x7A80F8",
+        "symbol": "strncpy"
+      },
+      {
+        "plt": "0x5F7160",
+        "got": "0x7A8818",
+        "symbol": "strncat"
+      },
+      {
+        "plt": "0x5F66F0",
+        "got": "0x7A82E0",
+        "symbol": "snprintf"
+      },
+      {
+        "plt": "0x5F62A0",
+        "got": "0x7A80B8",
+        "symbol": "_ZN2nn2os15InitializeMutexEPNS0_9MutexTypeEbi"
+      }
+    ],
+    "literals": [
+      {
+        "pc": "0x2F49C8",
+        "va": "0x60EFF8",
+        "value": "/"
+      },
+      {
+        "pc": "0x2F4BA4",
+        "va": "0x60FB70",
+        "value": "%u.wem"
+      },
+      {
+        "pc": "0x2F4BAC",
+        "va": "0x60EFFA",
+        "value": "%u.bnk"
+      }
+    ],
+    "format_call": "0x2F4BD8:940c06c6",
+    "format_words": [
+      "0x2F4BA0:b94006ca",
+      "0x2F4BA4:f00018c8",
+      "0x2F4BA8:912dc108",
+      "0x2F4BAC:d00018c9",
+      "0x2F4BB0:913fe929",
+      "0x2F4BD4:9a880122",
+      "0x2F4BD8:940c06c6"
+    ],
+    "other_path": "0x2F5990 resolves address 0x9E8888 in memory-only tail of writable PT_LOAD; no file-backed string available",
+    "classification": "High-confidence Wwise/audio filename formatting candidate; exact class names and all callers not proven. Treat as unrelated candidate unless actual Manager receiver dataflow proves otherwise."
+  },
+  "manager": {
+    "factory_call": [
+      "0x1D9EFC:f9403260",
+      "0x1D9F00:f9400008",
+      "0x1D9F04:f9400108",
+      "0x1D9F08:d63f0100",
+      "0x1D9F0C:f9002e60"
+    ],
+    "status": "Factory +0x60 virtual slot 0 return stored in +0x58; no concrete receiver identity proven. Do not merge audio file backend with Record132 persistence."
+  },
+  "limitations": [
+    "No exact Record132 file name or serialization confirmed.",
+    "No production changes, Capstone, CI or device runtime tests.",
+    "Other vtable writes, index semantics, Record132 tails, species mapping, Slot 7 Provider and PLA/ZA remain unresolved."
+  ]
+}
