@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: bb9da38496fdca7741a98fbdaebec4bc494a4744
+  TARGET_SHA: d9d3444c1459e2dc11879196e4958c8061c595c1
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -252,13 +252,14 @@ jobs:
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['definitions'])==76; assert d['counts']=={'static-value-match':9,'unresolved':67}; assert all(r['approval']=='requires-independent-review' for r in d['definitions']); assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'SavePicker definition coverage mismatch' }
           }
+          Invoke-PrivateStage 'native-upgrade-relr-self-test' { python scripts/runtime/native_upgrade_relr.py }
           Invoke-PrivateStage 'native-upgrade-savepicker-vptr-self-test' { python scripts/runtime/native_upgrade_savepicker_vptr.py --self-test }
           Invoke-PrivateStage 'native-upgrade-savepicker-vptr-control' {
             $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
             $out = Join-Path $audit 'native-upgrade-savepicker-vptr.json'
             python scripts/runtime/native_upgrade_savepicker_vptr.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --checklist (Join-Path $audit 'upgrade-upgrade_checklist.json') --output $out
             if ($LASTEXITCODE -ne 0) { throw 'SavePicker Vptr screen failed' }
-            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==4; assert all(r['raw_slot_window'] and r['approval']=='requires-independent-review' for r in d['rows']); assert all('relocation' in v and 'relocated_function_start' in v for r in d['rows'] for v in r['raw_slot_window']); assert all('containing_function_rva' in v and 'adjacent_store' in v for r in d['rows'] for v in r['adjacent_references']); assert d['approval']=='none'" $out
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==4; assert all(r['raw_slot_window'] and r['approval']=='requires-independent-review' for r in d['rows']); assert all('relocation' in v and 'relocated_function_start' in v for r in d['rows'] for v in r['raw_slot_window']); assert isinstance(d['relr_expanded_count'],int) and d['relr_expanded_count']>=0; assert all(v['relocation'].get('encoding')=='RELR-implicit-addend' for r in d['rows'] for v in r['raw_slot_window'] if v['relocation'] and v['relocation'].get('type')=='RELR'); assert all('containing_function_rva' in v and 'adjacent_store' in v for r in d['rows'] for v in r['adjacent_references']); assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Vptr screen coverage mismatch' }
           }
           Invoke-PrivateStage 'native-upgrade-resume-self-test' { python scripts/runtime/native_upgrade_resume.py }
