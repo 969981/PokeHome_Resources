@@ -1,0 +1,121 @@
+{
+  "stage": "LGS65",
+  "baseline": "f7c828920e32e0c8703f2a370c2732e03bb2b1bb",
+  "source": {
+    "commit": "ae26e1cdd21ec3b248e082a120c3936b5337bb4d",
+    "path": "57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf",
+    "blob": "1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28",
+    "decoded_size": 8261352
+  },
+  "method": "Pinned ELF base64 reread; PT_LOAD mapping; aligned AArch64 direct BL scan and selected raw instruction decoding. No independent disassembler or runtime validation.",
+  "direct_calls": {
+    "0x1D50F0": [
+      "0x1D4E48"
+    ],
+    "0x1D5360": [
+      "0x1D4D44",
+      "0x1D4DC4"
+    ],
+    "0x1C8220": [
+      "0x1C7C54",
+      "0x1D5344",
+      "0x1D6954",
+      "0x1D6BC4",
+      "0x1E1DF4",
+      "0x1E2064",
+      "0x1EA7A4",
+      "0x1EBE64",
+      "0x1EC0D4",
+      "0x1EC344",
+      "0x1EC5B4",
+      "0x1ED3E4",
+      "0x1EDFD4",
+      "0x1EE244",
+      "0x1EE4B4",
+      "0x1EE724",
+      "0x1EE994"
+    ]
+  },
+  "descriptor": {
+    "address": "0x633910",
+    "prefix_hex": "5cbe872d0000000000bc000000000000",
+    "first_u32": "0x2D87BE5C",
+    "lookup": "Both paths compare first u32 against entries in a sorted range with 32-byte stride; full descriptor layout and original name unresolved.",
+    "word_evidence": [
+      "0x1D51DC:b94002e9",
+      "0x1D51E8:8b0c154c",
+      "0x1D51EC:b940018d",
+      "0x1D5458:b94002e8",
+      "0x1D5464:8b0b1558",
+      "0x1D5468:b940030b"
+    ]
+  },
+  "manager": {
+    "backend_member": "0x58",
+    "virtual_calls": [
+      [
+        "0x1D51C8",
+        "0x28"
+      ],
+      [
+        "0x1D543C",
+        "0x60"
+      ],
+      [
+        "0x1D4E6C",
+        "0x50"
+      ],
+      [
+        "0x1D5848",
+        "0x38"
+      ],
+      [
+        "0x1D560C",
+        "0x58"
+      ]
+    ],
+    "synchronization": "Atomic synchronization present in both entries; exact member roles unresolved."
+  },
+  "direction": {
+    "read_candidate": {
+      "entry": "0x1D50F0",
+      "helper_call": "0x1D5344",
+      "helper": "0x1C8220",
+      "stream_address_point": "0x77ADD8",
+      "slot": "+0x28",
+      "implementation": "0x1C81D8",
+      "words": [
+        "0x1C81E0:f9400409",
+        "0x1C81E4:aa0103e8",
+        "0x1C81E8:aa0803e0",
+        "0x1C81EC:8b030121",
+        "0x1C81F0:9410b8fc"
+      ],
+      "interpretation": "copy(destination, bufferBase+offset, length) candidate"
+    },
+    "write_candidate": {
+      "entry": "0x1D5360",
+      "helper_calls": [
+        "0x1D55D8 -> 0x1C8AE4",
+        "0x1D554C -> 0x1D5810",
+        "0x1D594C -> 0x1C8DD0"
+      ],
+      "stream_address_point": "0x77ADD8",
+      "slot": "+0x30",
+      "implementation": "0x1C8200",
+      "words": [
+        "0x1C8208:f9400408",
+        "0x1C820C:8b030100",
+        "0x1C8210:9410b8f4"
+      ],
+      "interpretation": "copy(bufferBase+offset, source, length) candidate; 0x1C8DD0 invokes stream virtual +0x18, writes tag 4 and length, advances cursor by 1,4,payload size. Exact stream dispatch for each branch and copy callee 0x5F65E0 remain to be independently verified."
+    },
+    "qualification": "Likely serialization vs deserialization paths, not final proof of concrete backend or exact persisted format."
+  },
+  "limitations": [
+    "Backend concrete vtable identity and physical storage medium not established.",
+    "No proof of 1210-index species mapping or tail semantics.",
+    "No independent Capstone, Actions or device test.",
+    "No production schema changes."
+  ]
+}
