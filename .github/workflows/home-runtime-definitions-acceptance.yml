@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 54ace57d995cec0ee1d43fb37a9c8058bbf8b3a2
+  TARGET_SHA: 2d554a9d92707b4b876aa78831eb4655fbfcbf49
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -177,6 +177,16 @@ jobs:
             Compress-Archive -LiteralPath $db -DestinationPath $zip -Force
             if ((Get-Item -LiteralPath $zip).Length -gt 90MB) { Remove-Item -LiteralPath $zip; throw 'Compressed private fuzzy index exceeds archive limit' }
           }
+          Invoke-PrivateStage 'native-upgrade-pipeline-self-test' { python scripts/runtime/native_upgrade_pipeline.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-pipeline-control' {
+            $exact = Join-Path $audit 'native-upgrade-fingerprints.sqlite'
+            $fuzzy = Join-Path $audit 'native-upgrade-fuzzy.sqlite'
+            $out = Join-Path $audit 'native-upgrade-pipeline-control.json'
+            python scripts/runtime/native_upgrade_pipeline.py --old-exact $exact --new-exact $exact --old-fuzzy $fuzzy --new-fuzzy $fuzzy --fuzzy-budget 100 --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Unified pipeline control failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['forward'])==len(d['backward'])==len(d['reciprocal'])==25803; assert d['anchor_count']>0; assert all(r['old_rva']==r['candidates'][0]['rva'] for r in d['forward'] if r['status']=='exact-candidate'); assert d['forward_counts']['exact-candidate']==d['anchor_count']; assert max(d['fuzzy_queries'].values())<=100; assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Unified pipeline control mismatch' }
+          }
           Invoke-PrivateStage 'native-upgrade-store-evidence-control' {
             $report = Join-Path $audit 'native-upgrade-callgraph.json'
             $out = Join-Path $audit 'native-upgrade-store-evidence.json'
@@ -263,7 +273,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json','native-upgrade-fingerprint-db-control.json','native-upgrade-fingerprints.zip','native-upgrade-fuzzy-control.json','native-upgrade-fuzzy.zip')) {
+            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json','native-upgrade-fingerprint-db-control.json','native-upgrade-fingerprints.zip','native-upgrade-fuzzy-control.json','native-upgrade-fuzzy.zip','native-upgrade-pipeline-control.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
