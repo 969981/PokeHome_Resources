@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: true
 env:
-  TARGET_SHA: e930db82d8aedbd4ad90f2bca3ae4848750da5a5
+  TARGET_SHA: 3288e20220de8d7bf59f6dea17d3d790b3de3c5f
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -313,13 +313,14 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Mapped membership same-build control failed' }
           }
           Invoke-PrivateStage 'native-upgrade-store-group-review-self-test' { python scripts/runtime/native_upgrade_store_group_review.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-store-joint-review-self-test' { python scripts/runtime/native_upgrade_store_joint_review.py }
           Invoke-PrivateStage 'native-upgrade-store-mutation-self-test' { python scripts/runtime/native_upgrade_store_mutation_benchmark.py --self-test }
           Invoke-PrivateStage 'native-upgrade-store-mutation-control' {
             $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
             $out = Join-Path $audit 'native-upgrade-store-mutation.json'
             python scripts/runtime/native_upgrade_store_mutation_benchmark.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --evidence (Join-Path $audit 'native-upgrade-store-evidence.json') --output $out
             if ($LASTEXITCODE -ne 0) { throw 'Store mutation benchmark failed' }
-            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['baseline_elf_sha256']!=d['mutated_elf_sha256'] and d['mutated_functions']==7 and d['pool_functions']>7; e=d['expected']; assert e['box_stride']==30*0x338 and e['slot_stride']==0x338 and e['terminal_offset']==0x60 and e['global_cell_rva']!=0x9e8070; assert d['extractor_control']['status']=='pass' and d['extractor_control']['receiver_roles']==4; g=d['getter_group_review']; assert g['approval']=='none' and len(g['candidate_counts'])==4; assert all(x['approval']=='requires-independent-review' for x in g['best_groups']); assert not g['benchmark_unique_correct_group'] or (g['status']=='unique-group-review' and g['benchmark_truth_in_retained_best_groups']); assert len(d['extractor_control']['chain_rows'])==4 and all(r['pointerall_candidate'] is None for r in d['extractor_control']['chain_rows']); assert all(x=='pass' for x in d['negative_controls'].values()); m=d['independent_matching']; assert len(m['rows'])==7 and 0<=m['reciprocal_correct']<=7 and 0<=m['unique_top1']<=m['retained_truth']<=7; assert d['approval']=='none'" $out
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['baseline_elf_sha256']!=d['mutated_elf_sha256'] and d['mutated_functions']==7 and d['pool_functions']>7; e=d['expected']; assert e['box_stride']==30*0x338 and e['slot_stride']==0x338 and e['terminal_offset']==0x60 and e['global_cell_rva']!=0x9e8070; assert d['extractor_control']['status']=='pass' and d['extractor_control']['receiver_roles']==4; j=d['joint_store_review']; assert j['approval']=='none' and len(j['layout_options'])==3; assert all(x['approval']=='requires-independent-review' and len(x['getter_roles'])==4 and len(x['layout_functions'])==3 for x in j['candidates']); assert not j['benchmark_unique_correct_group'] or (j['status']=='unique-seven-function-review' and j['benchmark_truth_in_retained_groups']); g=d['getter_group_review']; assert g['approval']=='none' and len(g['candidate_counts'])==4; assert all(x['approval']=='requires-independent-review' for x in g['best_groups']); assert not g['benchmark_unique_correct_group'] or (g['status']=='unique-group-review' and g['benchmark_truth_in_retained_best_groups']); assert len(d['extractor_control']['chain_rows'])==4 and all(r['pointerall_candidate'] is None for r in d['extractor_control']['chain_rows']); assert all(x=='pass' for x in d['negative_controls'].values()); m=d['independent_matching']; assert len(m['rows'])==7 and 0<=m['reciprocal_correct']<=7 and 0<=m['unique_top1']<=m['retained_truth']<=7; assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Store mutation benchmark contract mismatch' }
           }
           Invoke-PrivateStage 'native-upgrade-store-priority-self-test' { python scripts/runtime/native_upgrade_pipeline.py --self-test }
