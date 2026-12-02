@@ -132,6 +132,76 @@ def scan_slot_dispatch(raw, owner, refs):
             "limitations":["same-register straight-line candidate only; no alias, spill or CFG tracking",
                            "slot collisions across unrelated provider classes remain possible"]}
 
+def provider_identity_evidence(raw, owner, refs, dispatch):
+    """Rank candidate owners by independently observed direct-call overlap.
+    Shared callees are evidence for triage, never proof of object identity.
+    """
+    from collections import Counter
+    start,off,size=text_section(raw)
+    by_owner=defaultdict(list)
+    for target,rows in refs.items():
+        for row in rows:
+            if row["kind"]!="BL":
+                continue
+            f=owner(row["pc"])
+            if f:
+                by_owner[f[0]].append({"pc":row["pc"],"target":target})
+    controls={}
+    for name in ("learn_count_wrapper","learn_second_wrapper","learn_third_wrapper","learn_first_wrapper"):
+        f=owner(KNOWN[name])
+        if not f:
+            raise ValueError("control has no FDE")
+        matched=[x for x in dispatch["candidates"] if x["fde"]==f and x["slot"] in (0xC8,0xD0)]
+        if not matched:
+            raise ValueError("missing known learn dispatch: "+name)
+        cutoff=min(x["load_pc"] for x in matched)
+        controls[name]={"fde":f,"before_slot":[x for x in by_owner[f[0]] if x["pc"]<cutoff]}
+    support=Counter(t for c in controls.values() for t in {x["target"] for x in c["before_slot"]})
+    shared={t:n for t,n in support.items() if n>=2}
+    ranked=[]
+    for x in dispatch["candidates"]:
+        if x["slot"]!=0xB8:
+            continue
+        before=[r for r in by_owner[x["fde"][0]] if r["pc"]<x["load_pc"] and r["target"] in shared]
+        if before:
+            ranked.append({"dispatch":x,"shared_calls":before,
+                           "control_support":max(shared[r["target"]] for r in before)})
+    ranked.sort(key=lambda x:(-x["control_support"],x["dispatch"]["load_pc"]))
+    # Original ADR/ADRP+ADD vtable-address materialization evidence.
+    # ADRP+ADD must be adjacent, with the same source register; no inferred loads.
+    addresses={v:k for k,v in PROVIDERS.items()}
+    pages={v&~4095 for v in addresses}
+    table_refs=[]
+    for delta in range(0,size,4):
+        pc=start+delta
+        op=struct.unpack_from("<I",raw,off+delta)[0]
+        kind=op&0x9F000000
+        if kind not in (0x10000000,0x90000000):
+            continue
+        imm=signed(((op>>29)&3)|(((op>>5)&0x7FFFF)<<2),21)
+        target=pc+imm if kind==0x10000000 else ((pc&~4095)+(imm<<12))
+        end=pc
+        if kind==0x90000000:
+            if target not in pages or delta+8>size:
+                continue
+            nxt=struct.unpack_from("<I",raw,off+delta+4)[0]
+            if nxt&0xFF000000!=0x91000000 or ((nxt>>5)&31)!=(op&31):
+                continue
+            target+=((nxt>>10)&4095)<<(12 if nxt&(1<<22) else 0)
+            end+=4
+        if target in addresses:
+            f=owner(pc)
+            if end!=pc and owner(end)!=f:
+                continue
+            table_refs.append({"mode":addresses[target],"vtable":target,"pc":pc,"end_pc":end,
+                               "kind":"ADR" if end==pc else "ADRP_ADD","fde":f,
+                               "direct_caller_count":len(refs[f[0]]) if f else None})
+    return {"controls":controls,"shared_callee_support":{hex(t):n for t,n in sorted(shared.items())},
+            "ranked_b8_candidates":ranked,"exact_vtable_address_refs":table_refs,
+            "limitations":["Shared direct callees may be generic helpers; no receiver dataflow proof.",
+                           "Only adjacent ADRP+ADD and direct ADR; misses relocation/indirect construction.",
+                           "No semantic promotion."]}
+
 def run(path):
     raw=path.read_bytes()
     if hashlib.sha256(raw).hexdigest()!=SHA:
@@ -184,8 +254,10 @@ def run(path):
                 "call_windows":[describe(r["pc"]) for r in refs[target]]}
            for name,target in KNOWN.items()}
     slot_dispatch=scan_slot_dispatch(raw,owner,refs)
+    identity=provider_identity_evidence(raw,owner,refs,slot_dispatch)
     return {"elf_sha256":SHA,"fde_count":len(bounds),"providers":providers,
             "slot_dispatch_scan":slot_dispatch,
+            "provider_identity_evidence":identity,
             "known_wrappers":known,"field19_wrapper_candidates":candidates,
             "limitations":["Direct B/BL references only; indirect callers are not exhaustive.",
              "FDE ranges describe unwind coverage, not authoritative function names.",
@@ -202,6 +274,11 @@ def main():
     a.out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({"elf_sha256":SHA,"fde_count":report["fde_count"],
       "provider_count":len(report["providers"]),
+      "identity_summary": {"controls":len(report["provider_identity_evidence"]["controls"]),
+        "shared_callee_support":report["provider_identity_evidence"]["shared_callee_support"],
+        "ranked_b8_count":len(report["provider_identity_evidence"]["ranked_b8_candidates"]),
+        "ranked_b8_top":report["provider_identity_evidence"]["ranked_b8_candidates"][:10],
+        "exact_vtable_refs":report["provider_identity_evidence"]["exact_vtable_address_refs"]},
       "slot_dispatch_counts":report["slot_dispatch_scan"]["counts"],
       "historical_window_candidates": [x for x in report["slot_dispatch_scan"]["candidates"] if x["historical_window"]],
       "known_direct_call_counts":{k:len(v["direct_callers"]) for k,v in report["known_wrappers"].items()},
