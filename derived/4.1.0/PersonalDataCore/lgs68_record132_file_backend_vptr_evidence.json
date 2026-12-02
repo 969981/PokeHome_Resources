@@ -1,0 +1,197 @@
+{
+  "stage": "LGS68",
+  "baseline": "3da240f0bbc81f658651be896f09e6add7c75c81",
+  "source": {
+    "commit": "ae26e1cdd21ec3b248e082a120c3936b5337bb4d",
+    "path": "57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf",
+    "blob": "1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28",
+    "decoded_size": 8261352
+  },
+  "method": "Raw AArch64 words from PT_LOAD virtual address translation. Scan ADRP plus ADD/LDR within 20 words for candidate address points or +/-16 header, then manually validate adjacent instructions. Scan direct B/BL across executable PT_LOAD; no CFG-wide register tracking or indirect resolution.",
+  "initialization": [
+    {
+      "entry": "0x2F4374",
+      "words": [
+        "f900081f",
+        "b0002488",
+        "91358108",
+        "3900701f",
+        "91004109",
+        "91020108",
+        "a9002009",
+        "12800008",
+        "b9001808",
+        "d65f03c0"
+      ],
+      "writes": [
+        {
+          "pc": "0x2F4374",
+          "base": "X0",
+          "offset": 16,
+          "width": 8,
+          "value": 0
+        },
+        {
+          "pc": "0x2F4380",
+          "base": "X0",
+          "offset": 28,
+          "width": 1,
+          "value": 0
+        },
+        {
+          "pc": "0x2F438C",
+          "base": "X0",
+          "offset": 0,
+          "width": 8,
+          "value": "0x785D70"
+        },
+        {
+          "pc": "0x2F438C",
+          "base": "X0",
+          "offset": 8,
+          "width": 8,
+          "value": "0x785DE0"
+        },
+        {
+          "pc": "0x2F4394",
+          "base": "X0",
+          "offset": 24,
+          "width": 4,
+          "value": -1
+        }
+      ],
+      "direct_calls": [
+        {
+          "pc": "0x2F1E8C",
+          "word": "9400093a",
+          "target": "0x2F4374",
+          "receiver": "X23 via aa1703e0 at 0x2F1E88"
+        }
+      ]
+    },
+    {
+      "entry": "unresolved; sequence starts 0x2F1ED4",
+      "words": [
+        "900024a8",
+        "91234108",
+        "91004109",
+        "91028108",
+        "f90002e9",
+        "f9000aa8"
+      ],
+      "writes": [
+        {
+          "pc": "0x2F1EE4",
+          "base": "X23",
+          "offset": 0,
+          "width": 8,
+          "value": "0x7858E0"
+        },
+        {
+          "pc": "0x2F1EE8",
+          "base": "X21",
+          "offset": 16,
+          "width": 8,
+          "value": "0x785970"
+        }
+      ],
+      "note": "Second store is based on X21, not X23. Same object relation requires register alias analysis; same sequence is not sufficient."
+    }
+  ],
+  "open_file": {
+    "wrapper": "0x2F4A50",
+    "entry_words": [
+      "a9bd7bfd",
+      "f9000bf5",
+      "a9024ff4",
+      "910003fd",
+      "aa0303f3",
+      "2a0103f4",
+      "aa0003f5"
+    ],
+    "sites": [
+      {
+        "pc": "0x2F4ACC",
+        "words_from": "0x2F4AC0",
+        "words": [
+          "91008260",
+          "aa1503e1",
+          "528000c2",
+          "940c0a4d"
+        ],
+        "path": "X1 <- X21 <- incoming X0",
+        "handle_output": "X19+0x20",
+        "mode": 6
+      },
+      {
+        "pc": "0x2F4AFC",
+        "words_from": "0x2F4AF0",
+        "words": [
+          "91008260",
+          "aa1503e1",
+          "52800022",
+          "940c0a41"
+        ],
+        "path": "X1 <- X21 <- incoming X0",
+        "handle_output": "X19+0x20",
+        "mode": 1
+      }
+    ],
+    "direct_branches": [
+      {
+        "caller_candidate": "0x2F47C0",
+        "pc": "0x2F4830",
+        "word": "94000088",
+        "path": "SP+0xC",
+        "previous_helper": "0x2F48A8 via BL at 0x2F4814"
+      },
+      {
+        "caller_candidate": "0x2F47C0",
+        "pc": "0x2F4880",
+        "word": "94000074",
+        "path": "SP+0xC"
+      },
+      {
+        "caller_candidate": "0x2F4B70",
+        "pc": "0x2F4C18",
+        "word": "97ffff8e",
+        "path": "SP+0x1C"
+      },
+      {
+        "caller_candidate": "0x2F4B70",
+        "pc": "0x2F4C80",
+        "word": "97ffff74",
+        "path": "SP+0x1C"
+      }
+    ],
+    "upstream": [
+      {
+        "pc": "0x2F44E4",
+        "word": "940000b7",
+        "target": "0x2F47C0"
+      },
+      {
+        "pc": "0x2F4568",
+        "word": "94000182",
+        "target": "0x2F4B70"
+      }
+    ]
+  },
+  "table_slots": {
+    "primary": "0x785D70",
+    "slot2": "0x2F44A8",
+    "slot3": "0x2F452C",
+    "slot6": "0x2F45B0",
+    "slot7": "0x2F4638",
+    "secondary": "0x785DE0",
+    "secondary_slot6": "0x2F45F4",
+    "secondary_slot7": "0x2F467C"
+  },
+  "limitations": [
+    "No exact path string or file serialization confirmed.",
+    "Two remaining candidate address points 0x7859C0/0x785A50 have no confirmed VPtr write.",
+    "Factory +0x60 and Record132 Manager +0x58 remain unlinked; no object allocation size established.",
+    "Raw-word manual validation only; Capstone, CI and runtime checks not executed.",
+    "Do not modify production schema or infer restricted trading semantics from these results."
+  ]
+}
