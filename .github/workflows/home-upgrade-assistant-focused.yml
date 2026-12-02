@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: true
 env:
-  TARGET_SHA: c253b2011023817945815ed2ddbaa7fd019440b9
+  TARGET_SHA: 4dd7b52adac9c308d1064bf927eea701444d1d68
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -345,7 +345,7 @@ jobs:
             $out = Join-Path $audit 'native-upgrade-holder-indirect.json'
             python scripts/runtime/native_upgrade_vptr_indirect.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --holder (Join-Path $audit 'native-upgrade-holder-migration.json') --output $out
             if ($LASTEXITCODE -ne 0) { throw 'Holder indirect scan failed' }
-            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['screened_candidates']==23 and len({r['vptr'] for r in d['rows']})==23; assert len(d['cell_context'])==d['data_cell_candidate_count']==136; assert sum(r['load_count'] for r in d['cell_context'])==d['cell_load_count']; assert sum(r['load_count']>0 for r in d['cell_context'])==d['referenced_cell_count']; assert all(r['load_count']>=len(r['retained_loads']) and r['approval']=='requires-independent-review' for r in d['cell_context']) and all(r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'; print(json.dumps({'screened':d['screened_candidates'],'cells':d['data_cell_candidate_count'],'publications':sum(len(r['publications']) for r in d['rows']),'referenced_cells':d['referenced_cell_count'],'loads':d['cell_load_count']}))" $out
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['screened_candidates']==23 and len({r['vptr'] for r in d['rows']})==23; assert len(d['cell_context'])==d['data_cell_candidate_count']==136; assert 0<d['flow_load_count']<=d['cell_load_count'] and sum(d['flow_boundaries'].values())==d['flow_load_count']; assert all(x['target_vptr']==r['vptr'] and x['approval']=='requires-independent-review' and x['kind'] in ('address-formation','stack-store','nonstack-store') for r in d['rows'] for x in r['flow_observations']); assert sum(r['load_count'] for r in d['cell_context'])==d['cell_load_count']; assert sum(r['load_count']>0 for r in d['cell_context'])==d['referenced_cell_count']; assert all(r['load_count']>=len(r['retained_loads']) and r['approval']=='requires-independent-review' for r in d['cell_context']) and all(r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'; print(json.dumps({'screened':d['screened_candidates'],'cells':d['data_cell_candidate_count'],'publications':sum(len(r['publications']) for r in d['rows']),'referenced_cells':d['referenced_cell_count'],'loads':d['cell_load_count'],'flow_loads':d['flow_load_count'],'flow_observations':sum(len(r['flow_observations']) for r in d['rows'])}))" $out
             if ($LASTEXITCODE -ne 0) { throw 'Holder indirect report contract mismatch' }
           }
           if ($script:failed) { exit 1 }
