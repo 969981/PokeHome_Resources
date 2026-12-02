@@ -1,0 +1,90 @@
+name: HOME41 LGS38 native desktop packaging acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-personal-lgs38-desktop.yml']
+permissions:
+  contents: read
+jobs:
+  windows-desktop:
+    if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      TARGET_SHA: 6ec2eee3112c9d7d916baa2b928791aef679277e
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - name: Enable long checkout paths
+        shell: bash
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: ${{ env.TARGET_SHA }}
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          persist-credentials: false
+          path: target
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare build tooling
+        shell: pwsh
+        run: |
+          python -m pip install uv
+          if ($LASTEXITCODE -ne 0) { throw 'uv install failed' }
+          rustup toolchain install stable --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Rust install failed' }
+          rustup default stable
+      - name: Locked frontend dependencies
+        working-directory: target/tauri2-app/frontend
+        shell: pwsh
+        run: |
+          npm ci --no-audit --no-fund *> (Join-Path $env:RUNNER_TEMP 'lgs38-npm.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Private npm install failed' }
+      - name: Existing portable release build and native standalone sidecar verification
+        working-directory: target
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git rev-parse HEAD).Trim() -ne $env:TARGET_SHA) { throw 'Pinned target mismatch' }
+          $out = Join-Path $env:RUNNER_TEMP 'lgs38-package'
+          $log = Join-Path $env:RUNNER_TEMP 'lgs38-build.log'
+          & pwsh -NoProfile -File scripts/Build-TauriRelease.ps1 -RuntimeIdentifier win-x64 -OutputDir $out -VerifySidecar *> $log
+          if ($LASTEXITCODE -ne 0) {
+            [regex]::Matches((Get-Content $log -Raw), '\b(?:CS|MSB|NU|NETSDK|E)\d{4}\b') | ForEach-Object Value | Sort-Object -Unique | Write-Output
+            throw 'Private native package build failed'
+          }
+          $portable = Join-Path $out 'HomeLive-Desktop-win-x64-portable'
+          $manifest = Get-Content (Join-Path $portable 'RELEASE-MANIFEST.json') -Raw | ConvertFrom-Json
+          foreach ($file in $manifest.files) {
+            $path = Join-Path $portable $file.name
+            if ((Get-FileHash $path -Algorithm SHA256).Hash -ine $file.sha256 -or (Get-Item $path).Length -ne $file.bytes) { throw 'Package manifest mismatch' }
+          }
+          if ($manifest.files.Count -ne 2) { throw 'Unexpected executable manifest count' }
+          $zip = @(Get-ChildItem $out -Filter '*.zip')
+          if ($zip.Count -ne 1) { throw 'Portable ZIP missing or ambiguous' }
+          Write-Output 'Portable ZIP and executable manifest PASS'
+      - name: Actual packaged Rust to C# updater integration
+        working-directory: target/tauri2-app/src-tauri
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:HOMELIVE_TEST_HOST_EXE = Join-Path $env:RUNNER_TEMP 'lgs38-package/HomeLive-Desktop-win-x64-portable/homelive-host.exe'
+          $log = Join-Path $env:RUNNER_TEMP 'lgs38-sidecar.log'
+          cargo test --locked --test sidecar_integration lgs38_packaged_personal_updater_through_rust_sidecar -- --exact --nocapture *> $log
+          if ($LASTEXITCODE -ne 0) { throw 'Private Rust updater integration failed' }
+          if (-not (Select-String -Path $log -Pattern '^LGS38 PACKAGED RUST SIDECAR PERSONAL UPDATER PASS$' -Quiet)) { throw 'Real sidecar marker missing' }
+          Write-Output 'Packaged Rust sidecar HTTP updater PASS'
+      - name: Remove private source and all private outputs
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item target -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $env:RUNNER_TEMP 'lgs38-*') -Recurse -Force -ErrorAction SilentlyContinue
