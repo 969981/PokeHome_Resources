@@ -12,7 +12,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     env:
-      TARGET_SHA: 20c5c8465320999dff3746f577677f403fb9c69b
+      TARGET_SHA: 66ccc940761d38d04055aa7a96ddf17cc20b64c4
       CARGO_INCREMENTAL: '0'
     steps:
       - name: Enable long checkout paths
@@ -128,7 +128,7 @@ jobs:
               if (Select-String -LiteralPath $log -Pattern $entry.Value -Quiet) { Write-Output ('DIAGNOSTIC ' + $entry.Key) }
             }
             Write-Output ('WEBVIEW_EXIT_CODE ' + $rc)
-            Select-String -LiteralPath $log -Pattern '^PERSONAL_STAGE (not_started|research_navigation|research_gate|resource_panel|initial_status|resource_install|first_query|idempotent_install|second_query|complete)$' | ForEach-Object { $_.Line }
+            Select-String -LiteralPath $log -Pattern '^PERSONAL_STAGE (not_started|research_navigation|research_gate|resource_panel|initial_status|resource_install|first_query|query_species|query_form|query_mode|query_click|query_result|idempotent_install|second_query|complete)$' | ForEach-Object { $_.Line }
             throw 'Native PersonalData WebView smoke failed'
           }
       - name: Bundle NSIS from the verified release build
