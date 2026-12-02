@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 28c8c6eefc864b467d571ca665d7d0f24b6c8f66
+  TARGET_SHA: f144e0bfb02c0cd7ebe94ed0912ec0e06698a539
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -331,6 +331,21 @@ jobs:
             python -c "import json,sys,sqlite3; a,b=[json.load(open(p,encoding='utf-8')) for p in sys.argv[1:3]]; assert a['anchor_count']==b['anchor_count']; assert len(b['forward'])==len(b['backward'])==25803; assert b['priority_function_count']>0; assert b['definition_review']; assert all(x['candidate_definition_value'] is None for x in b['definition_review'] if x['kind']=='member-getter-evidence'); assert b['forward_counts'].get('budget-deferred',0)<=a['forward_counts'].get('budget-deferred',0); assert b['approval']=='none'; d=sqlite3.connect(sys.argv[3]); assert d.execute('SELECT count(*) FROM results').fetchone()[0]==sum(a['fuzzy_queries'].values())+sum(b['fuzzy_queries'].values()); d.close()" $first $second $cache
             if ($LASTEXITCODE -ne 0) { throw 'Resume control mismatch' }
           }
+          Invoke-PrivateStage 'native-upgrade-synthetic-fuzzy-control' {
+            $out = Join-Path $audit 'native-upgrade-synthetic-fuzzy.json'
+            python scripts/runtime/native_upgrade_synthetic_fuzzy.py --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Synthetic fuzzy recovery failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['passed']==2; a,b=d['cases']; assert a['forward']['candidates'][0]['rva']==a['truth_rva']; assert b['forward']['score_gap']==0 and b['relation']['status']!='reciprocal-candidate'; assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Synthetic fuzzy metrics mismatch' }
+          }
+          Invoke-PrivateStage 'native-upgrade-proposal-self-test' { python scripts/runtime/native_upgrade_proposal.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-proposal-control' {
+            $out = Join-Path $audit 'native-upgrade-proposal.json'
+            python scripts/runtime/native_upgrade_proposal.py --checklist (Join-Path $audit 'upgrade-upgrade_checklist.json') --pipeline (Join-Path $audit 'native-upgrade-resume-second.json') --vptr (Join-Path $audit 'native-upgrade-vptr-migration.json') --getters (Join-Path $audit 'native-upgrade-getter-control.json') --output $out --markdown (Join-Path $audit 'native-upgrade-proposal.md')
+            if ($LASTEXITCODE -ne 0) { throw 'Unified proposal failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['definitions'])==395 and d['same_build_control']; assert d['evidence_counts']=={'function-rva':5,'vptr-rva':4,'member-offset':4}; assert d['counts'].get('changed-candidate',0)==0; assert d['counts'].get('conflict-review',0)==0; assert all(r['approval']=='requires-independent-review' for r in d['definitions']); assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Unified proposal baseline contract mismatch' }
+          }
           Invoke-PrivateStage 'upgrade-assistant-self-test' { python scripts/runtime/upgrade_evidence_assistant.py --self-test }
           Invoke-PrivateStage 'upgrade-assistant-baseline' { python scripts/runtime/upgrade_evidence_assistant.py --output $audit }
           if (Test-Path (Join-Path $audit 'summary.json')) {
@@ -410,7 +425,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json','native-upgrade-fingerprint-db-control.json','native-upgrade-fingerprints.zip','native-upgrade-fuzzy-control.json','native-upgrade-fuzzy-parts.json','native-upgrade-pipeline-control.json','native-upgrade-resume-first.json','native-upgrade-resume-second.json','native-upgrade-review.md','native-upgrade-getter-control.json','native-upgrade-global-paths.json','native-upgrade-slot-layout.json','native-upgrade-store-definitions.json','native-upgrade-savepicker.json','native-upgrade-savepicker-vptr.json','native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json')) {
+            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json','native-upgrade-fingerprint-db-control.json','native-upgrade-fingerprints.zip','native-upgrade-fuzzy-control.json','native-upgrade-fuzzy-parts.json','native-upgrade-pipeline-control.json','native-upgrade-resume-first.json','native-upgrade-resume-second.json','native-upgrade-review.md','native-upgrade-getter-control.json','native-upgrade-global-paths.json','native-upgrade-slot-layout.json','native-upgrade-store-definitions.json','native-upgrade-savepicker.json','native-upgrade-savepicker-vptr.json','native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-proposal.json','native-upgrade-proposal.md')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
