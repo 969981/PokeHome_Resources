@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 9e631e71646fcc2cc00337f00142ba96cf0e634f
+  TARGET_SHA: 7699e36f111422563b8fedc53d9c2447a37d0284
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -149,6 +149,7 @@ jobs:
             if ((Get-Item -LiteralPath $db).Length -gt 90MB) { throw 'Private database exceeds archive limit' }
             Compress-Archive -LiteralPath $db -DestinationPath (Join-Path $audit 'native-upgrade-fingerprints.zip') -Force
           }
+          Invoke-PrivateStage 'native-upgrade-archive-self-test' { python scripts/runtime/native_upgrade_archive.py --self-test }
           Invoke-PrivateStage 'native-upgrade-fuzzy-db-self-test' { python scripts/runtime/native_upgrade_fuzzy_db.py --self-test }
           Invoke-PrivateStage 'native-upgrade-fuzzy-db-build' {
             $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
@@ -175,7 +176,14 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Fuzzy self control mismatch' }
             $zip = Join-Path $audit 'native-upgrade-fuzzy.zip'
             Compress-Archive -LiteralPath $db -DestinationPath $zip -Force
-            if ((Get-Item -LiteralPath $zip).Length -gt 90MB) { Remove-Item -LiteralPath $zip; throw 'Compressed private fuzzy index exceeds archive limit' }
+            $manifest = Join-Path $audit 'native-upgrade-fuzzy-parts.json'
+            python scripts/runtime/native_upgrade_archive.py --source $zip --manifest $manifest
+            if ($LASTEXITCODE -ne 0) { throw 'Private archive split failed' }
+            $restored = Join-Path $audit 'native-upgrade-fuzzy-restored.zip'
+            python scripts/runtime/native_upgrade_archive.py --manifest $manifest --restore $restored
+            if ($LASTEXITCODE -ne 0) { throw 'Private archive restoration failed' }
+            if ((Get-FileHash -LiteralPath $zip).Hash -ne (Get-FileHash -LiteralPath $restored).Hash) { throw 'Archive roundtrip mismatch' }
+            Remove-Item -LiteralPath $zip,$restored
           }
           Invoke-PrivateStage 'native-upgrade-pipeline-self-test' { python scripts/runtime/native_upgrade_pipeline.py --self-test }
           Invoke-PrivateStage 'native-upgrade-pipeline-control' {
@@ -340,9 +348,57 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json','native-upgrade-fingerprint-db-control.json','native-upgrade-fingerprints.zip','native-upgrade-fuzzy-control.json','native-upgrade-fuzzy.zip','native-upgrade-pipeline-control.json','native-upgrade-resume-first.json','native-upgrade-resume-second.json','native-upgrade-review.md','native-upgrade-getter-control.json','native-upgrade-global-paths.json','native-upgrade-slot-layout.json','native-upgrade-store-definitions.json','native-upgrade-savepicker.json')) {
+            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json','native-upgrade-fingerprint-db-control.json','native-upgrade-fingerprints.zip','native-upgrade-fuzzy-control.json','native-upgrade-fuzzy-parts.json','native-upgrade-pipeline-control.json','native-upgrade-resume-first.json','native-upgrade-resume-second.json','native-upgrade-review.md','native-upgrade-getter-control.json','native-upgrade-global-paths.json','native-upgrade-slot-layout.json','native-upgrade-store-definitions.json','native-upgrade-savepicker.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
+            }
+          }
+          $partsManifest = Join-Path $audit 'native-upgrade-fuzzy-parts.json'
+          if (Test-Path -LiteralPath $partsManifest -PathType Leaf) {
+            $parts = (Get-Content -Raw -LiteralPath $partsManifest | ConvertFrom-Json).parts
+            foreach ($part in $parts) {
+              if ($part.name -notmatch '^native-upgrade-fuzzy\.part[0-9]{3}
+          foreach ($file in Get-ChildItem -LiteralPath $temp -Filter '*.log' -File) {
+            $lines = @(Get-Content -LiteralPath $file.FullName)
+            $interesting = @($lines | Where-Object { $_ -match 'error|failed|exception|assert|expected|actual|passed|total' } | Select-Object -Last 120)
+            $stages += [ordered]@{stage=$file.BaseName;diagnostics=@($interesting | ForEach-Object { $_.Substring(0,[Math]::Min(1500,$_.Length)) });tail=@($lines | Select-Object -Last 30 | ForEach-Object { $_.Substring(0,[Math]::Min(1500,$_.Length)) })}
+          }
+          $suites = @()
+          foreach ($name in @('core','host')) {
+            $file = Join-Path $temp "$name.trx"
+            if (Test-Path $file) {
+              try {
+                [xml]$trx = Get-Content -Raw -LiteralPath $file
+                $counters = $trx.SelectSingleNode("//*[local-name()='Counters']")
+                if ($counters) {
+                  $suites += [ordered]@{suite=$name;total=$counters.GetAttribute('total');passed=$counters.GetAttribute('passed');failed=$counters.GetAttribute('failed');notExecuted=$counters.GetAttribute('notExecuted')}
+                }
+              } catch {}
+            }
+          }
+          [ordered]@{target=$env:TARGET_SHA;runId=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT;stages=$stages;suites=$suites} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $relative 'ci-result.json') -Encoding utf8NoBOM
+          & git add -- $relative *> (Join-Path $temp 'stage.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Private evidence staging failed' }
+          $staged = @(git diff --cached --name-only)
+          if (-not $staged.Count -or @($staged | Where-Object { -not $_.StartsWith("$relative/") }).Count) { throw 'Unexpected staged paths' }
+          & gh auth setup-git --hostname github.com *> (Join-Path $temp 'auth.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Private evidence authentication failed' }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          & git commit -m 'test: retain private runtime audit evidence [skip ci]' *> (Join-Path $temp 'commit.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Private evidence commit failed' }
+          $branch = "refs/heads/ci/runtime-definitions-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          & git push 'https://github.com/969981/HOME-Live-Plugin-CHS.git' "HEAD:$branch" *> (Join-Path $temp 'push.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Private evidence push failed' }
+          'Audit evidence published privately' >> $env:GITHUB_STEP_SUMMARY
+      - name: Remove private temporary reports
+        if: always()
+        shell: pwsh
+        run: Remove-Item (Join-Path $env:RUNNER_TEMP 'home-runtime-definitions') -Recurse -Force -ErrorAction SilentlyContinue
+) { throw 'Unexpected archive part name' }
+              $file = Join-Path $audit $part.name
+              if ((Get-Item -LiteralPath $file).Length -gt 80MB -or (Get-Item -LiteralPath $file).Length -ne $part.bytes -or (Get-FileHash -LiteralPath $file).Hash.ToLowerInvariant() -ne $part.sha256) { throw 'Archive part verification failed' }
+              Copy-Item -LiteralPath $file -Destination $relative
             }
           }
           $stages = @()
