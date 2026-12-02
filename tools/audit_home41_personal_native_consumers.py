@@ -369,6 +369,79 @@ def dynamic_provider_evidence(raw, owner):
                            "Same-register forward scan only; no interprocedural dataflow or constructor identity.",
                            "Exact pointer and address uses do not establish consumer semantics."]}
 
+def constructor_evidence(raw, dynamic, refs, owner):
+    """Decode complete candidate FDEs and trace relocated table values to stores.
+    Straight-line local evidence, not a full CFG or proof of receiver type.
+    """
+    from audit_home41_save_serializers import Elf
+    from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+    from capstone.arm64 import ARM64_OP_REG, ARM64_OP_IMM, ARM64_OP_MEM
+    e=Elf(raw)
+    md=Cs(CS_ARCH_ARM64,CS_MODE_ARM)
+    md.detail=True
+    result=[]
+    for use in dynamic["bounded_address_uses"]:
+        if use["kind"]!="LDR":
+            continue
+        f=use["fde"]
+        body=list(md.disasm(e.read(f[0],f[1]-f[0]),f[0]))
+        decoded=[{"pc":i.address,"mnemonic":i.mnemonic,"operands":i.op_str,"bytes_le":i.bytes.hex()} for i in body]
+        seed=next((i for i in body if i.address==use["use_pc"]),None)
+        if seed is None or not seed.operands or seed.operands[0].type!=ARM64_OP_REG:
+            raise ValueError("missing relocated load in candidate FDE")
+        aliases=use["relocated_cell"][0]["aliases"]
+        value=use["relocated_cell"][0]["target"]
+        tracked={md.reg_name(seed.operands[0].reg):(value,[seed.address])}
+        stores=[]
+        stop=None
+        for i in body:
+            if i.address<=seed.address:
+                continue
+            if not tracked:
+                break
+            if i.mnemonic.startswith(("b.","cb","tb")) or i.mnemonic in ("b","bl","br","blr","ret","eret","brk","svc","hvc","smc"):
+                stop={"pc":i.address,"mnemonic":i.mnemonic}
+                break
+            ops=i.operands
+            if i.mnemonic in ("str","stur","stp") and ops and ops[-1].type==ARM64_OP_MEM:
+                mem=ops[-1].mem
+                for idx,op in enumerate(ops[:-1]):
+                    if op.type!=ARM64_OP_REG:
+                        continue
+                    reg=md.reg_name(op.reg)
+                    if reg in tracked:
+                        target,chain=tracked[reg]
+                        stores.append({"pc":i.address,"mnemonic":i.mnemonic,"operands":i.op_str,
+                            "base":md.reg_name(mem.base),"displacement":mem.disp+8*idx,
+                            "indexed":bool(mem.index),"writeback":i.writeback,
+                            "stored_address":target,"chain":chain+[i.address],
+                            "matches_modes":[a["mode"] for a in aliases if PROVIDERS[a["mode"]]==target]})
+            derived={}
+            if len(ops)>=2 and ops[0].type==ARM64_OP_REG and ops[1].type==ARM64_OP_REG:
+                dst=md.reg_name(ops[0].reg)
+                src=md.reg_name(ops[1].reg)
+                if src in tracked and dst.startswith("x"):
+                    target,chain=tracked[src]
+                    if i.mnemonic=="mov":
+                        derived[dst]=(target,chain+[i.address])
+                    elif i.mnemonic in ("add","sub") and len(ops)==3 and ops[2].type==ARM64_OP_IMM:
+                        imm=ops[2].imm
+                        shift=ops[2].shift.value
+                        derived[dst]=(target+(1 if i.mnemonic=="add" else -1)*(imm<<shift),chain+[i.address])
+            _,writes=i.regs_access()
+            for r in writes:
+                name=md.reg_name(r)
+                tracked.pop(name,None)
+                if name.startswith("w") and name[1:].isdigit():
+                    tracked.pop("x"+name[1:],None)
+            tracked.update(derived)
+        result.append({"modes":[a["mode"] for a in aliases],"fde":f,"decoded":decoded,
+            "complete_decode":len(body)*4==f[1]-f[0],"seed_pc":seed.address,"stores":stores,
+            "stop":stop,"direct_callers":[dict(x,fde=owner(x["pc"])) for x in refs[f[0]]]})
+    return {"functions":result,"limitations":["Only local MOV and immediate ADD/SUB value propagation.",
+        "Stops at branches and calls; no stack spills, receiver identity, or interprocedural proof.",
+        "Store of expected address point is evidence, not semantic field identification."]}
+
 def run(path):
     raw=path.read_bytes()
     if hashlib.sha256(raw).hexdigest()!=SHA:
@@ -424,11 +497,13 @@ def run(path):
     identity=provider_identity_evidence(raw,owner,refs,slot_dispatch)
     relocation=relocation_identity_evidence(raw,segs,owner)
     dynamic=dynamic_provider_evidence(raw,owner)
+    constructors=constructor_evidence(raw,dynamic,refs,owner)
     return {"elf_sha256":SHA,"fde_count":len(bounds),"providers":providers,
             "slot_dispatch_scan":slot_dispatch,
             "provider_identity_evidence":identity,
             "relocation_identity_evidence":relocation,
             "dynamic_provider_evidence":dynamic,
+            "constructor_evidence":constructors,
             "known_wrappers":known,"field19_wrapper_candidates":candidates,
             "limitations":["Direct B/BL references only; indirect callers are not exhaustive.",
              "FDE ranges describe unwind coverage, not authoritative function names.",
@@ -445,6 +520,7 @@ def main():
     a.out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({"elf_sha256":SHA,"fde_count":report["fde_count"],
       "provider_count":len(report["providers"]),
+      "constructor_summary":[{"modes":x["modes"],"fde":x["fde"],"complete_decode":x["complete_decode"],"stores":x["stores"],"stop":x["stop"],"direct_callers":len(x["direct_callers"])} for x in report["constructor_evidence"]["functions"]],
       "dynamic_summary": {"relr":report["dynamic_provider_evidence"]["dynamic_relr_count"],
         "rela":report["dynamic_provider_evidence"]["dynamic_rela_count"],
         "table_slots":len(report["dynamic_provider_evidence"]["table_slots"]),
