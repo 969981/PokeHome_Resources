@@ -1,0 +1,292 @@
+{
+  "stage": "LGS59",
+  "source": {
+    "commit": "ae26e1cdd21ec3b248e082a120c3936b5337bb4d",
+    "path": "57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf",
+    "git_blob": "1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28",
+    "size": 8261352,
+    "previously_recorded_sha256": "bdb558f795710a89aee1af7ed3b5de359a4ca0b4fef6dcdca62e597b9d45df7a",
+    "qualification": "Pinned blob and size verified; SHA256 not independently recomputed this stage."
+  },
+  "record_lookup": {
+    "entry": "0x1d4f10",
+    "input": "low 16 bits of W1",
+    "max_index": 1209,
+    "owner_table_pointer_offset": 96,
+    "stride": 132,
+    "first_field": {
+      "offset": 0,
+      "type": "uint32",
+      "observed_use": "variable right shift and bit0 test"
+    },
+    "fallback": "0x7e53b8",
+    "fallback_content": "not file-backed; runtime value unknown",
+    "qualification": "Addressing behavior verified; remaining 128 bytes and actual allocated count unknown."
+  },
+  "filter": {
+    "entry": "0x1d21b0",
+    "species": "W21 = W1 & 0xffff",
+    "enumerator": {
+      "dispatch": "0x4ffbe4",
+      "selector": 7,
+      "jump_table": "0x65901c",
+      "target": "0x544f10",
+      "count": "W26 from output byte",
+      "behavior": "enumerates non-null entries of species-specific pointer vector, emits uint16 indices and increments uint8 count"
+    },
+    "index": {
+      "register": "W22",
+      "initialization": "0x1d2220",
+      "increment": "0x1d2230",
+      "bound": "0x1d2234"
+    },
+    "precondition": {
+      "entry": "0x5006a0",
+      "registry_slot": 7,
+      "registry_address": "0xb15cb0",
+      "target": "0x5446d8",
+      "lookup": "0x544e78",
+      "field_vtable_offset": 50,
+      "field_index": 23,
+      "field_type": "nonzero uint8 predicate",
+      "qualification": "vtable index computed as (0x32-4)/2 = 23; official schema name unknown"
+    },
+    "output": {
+      "count": "uint32 at X19 (incoming X3)",
+      "array": "uint16 indices at incoming X2",
+      "store": "0x1d22f4"
+    },
+    "qualification": "Form-like subindex filtering is supported; actual form naming and business operation require outer consumer evidence. Enumerator count is not proof of dense form IDs; loop uses count rather than emitted enumeration array."
+  },
+  "mapping_callers": {
+    "count": 23,
+    "addresses": [
+      "0x1d1884",
+      "0x1d1eac",
+      "0x1d2010",
+      "0x1d2250",
+      "0x20816c",
+      "0x28fb14",
+      "0x290578",
+      "0x290584",
+      "0x290590",
+      "0x29059c",
+      "0x2905a8",
+      "0x2905b4",
+      "0x2905c0",
+      "0x2905cc",
+      "0x2905d8",
+      "0x2905e4",
+      "0x2905f0",
+      "0x2905fc",
+      "0x2909bc",
+      "0x290b44",
+      "0x290c04",
+      "0x50ce1c",
+      "0x50e2dc"
+    ],
+    "constant_group": {
+      "function_candidate": "0x29054c",
+      "constants": [
+        {
+          "call": "0x290578",
+          "producer": "0x29056c",
+          "national_id": 906,
+          "producer_word": "0x52807140"
+        },
+        {
+          "call": "0x290584",
+          "producer": "0x290580",
+          "national_id": 907,
+          "producer_word": "0x52807160"
+        },
+        {
+          "call": "0x290590",
+          "producer": "0x29058c",
+          "national_id": 908,
+          "producer_word": "0x52807180"
+        },
+        {
+          "call": "0x29059c",
+          "producer": "0x290598",
+          "national_id": 909,
+          "producer_word": "0x528071a0"
+        },
+        {
+          "call": "0x2905a8",
+          "producer": "0x2905a4",
+          "national_id": 910,
+          "producer_word": "0x528071c0"
+        },
+        {
+          "call": "0x2905b4",
+          "producer": "0x2905b0",
+          "national_id": 911,
+          "producer_word": "0x528071e0"
+        },
+        {
+          "call": "0x2905c0",
+          "producer": "0x2905bc",
+          "national_id": 912,
+          "producer_word": "0x52807200"
+        },
+        {
+          "call": "0x2905cc",
+          "producer": "0x2905c8",
+          "national_id": 913,
+          "producer_word": "0x52807220"
+        },
+        {
+          "call": "0x2905d8",
+          "producer": "0x2905d4",
+          "national_id": 914,
+          "producer_word": "0x52807240"
+        },
+        {
+          "call": "0x2905e4",
+          "producer": "0x2905e0",
+          "national_id": 1009,
+          "producer_word": "0x52807e20"
+        },
+        {
+          "call": "0x2905f0",
+          "producer": "0x2905ec",
+          "national_id": 1010,
+          "producer_word": "0x52807e40"
+        },
+        {
+          "call": "0x2905fc",
+          "producer": "0x2905f8",
+          "national_id": 1025,
+          "producer_word": "0x52808020"
+        }
+      ],
+      "qualification": "12 fixed national ID inputs in one routine; compared against subsequent input, complete purpose unresolved"
+    },
+    "other_sites": 11,
+    "qualification": "Executable PT_LOAD aligned BL scan; possible embedded non-code; no complete caller CFG."
+  },
+  "raw_regions": [
+    {
+      "va": "0x1d4f10",
+      "size": 60,
+      "bytes_le": "283c00121fe5127189000054803000b000e00e91c0035fd6093040f92a3c40928b108052883000b008e10e914a25ab9b3f0100f100018a9ac0035fd6"
+    },
+    {
+      "va": "0x1d21b0",
+      "size": 368,
+      "bytes_le": "ffc302d1fd7b05a9fc6f06a9fa6707a9f85f08a9f65709a9f44f0aa9fd430191353c0012e20700f9a80a10511f051031e3080054f30303aae0430091bfc31f38a11300d1e203152aff0b00f9e3008052ffff03a9ffff02a9ffff01a976b60c94bac35f387f0200b93a0700349b2e0090f6031f2a7bcb43f9050000141f2003d5d6060011df021a6b20060054e003152ae103162a17b90c9440ff0736e003152a32ae0c94680340f9c8feffb4883000f008e10991080140f914f15ea99f021ceb00feff54f703002a1f2003d51f2003d5980240f9e00318aa080c45f8080140f900013fd6f90300aacb0100941f0019eb60010054390340f93f0300eb241b40faa1ffff54b90000b5942200919f021ceb01feff54dbffff1758fbffb4e00318aae103172a0f0b0094080040b90825d61a88fa0736680240b909050011690200b9e90740f936792878ceffff17f44f4aa9f65749a9f85f48a9fa6747a9fc6f46a9fd7b45a9ffc30291c0035fd6c0035fd6"
+    },
+    {
+      "va": "0x4ffbe4",
+      "size": 108,
+      "bytes_le": "691c0012e803022ae20301aa29050051e10300aa3f19007128020054ca0a00d04a7100918b0000104c6969386b090c8b60011fd6e003082a39fe0014e003082a4f1b0114e003082ae90e0114e003082af3030114e003082a212b0114e003082a470a0114e003082ab1140114"
+    },
+    {
+      "va": "0x65901c",
+      "size": 7,
+      "bytes_le": "00020406080a0c"
+    },
+    {
+      "va": "0x544f10",
+      "size": 128,
+      "bytes_le": "1f0410715f000039ac030054081300d0e903002a082142f90815098b090140f92a2d40a97f010aeba0020054ec031f2aeb031faa080000141f2003d51f2003d52d0540f96b050091ad010acb7f0d8deb620100544d796bf84dffffb4891d40922b782978490040392c0500114c000039090140f92a0140f9f2ffff17c0035fd6"
+    },
+    {
+      "va": "0x5006a0",
+      "size": 208,
+      "bytes_le": "fd7bbca9f70b00f9f65702a9f44f03a9fd030091a83000b008e13191161d40f9760300b4f30316aaf503002af403012a688e44f8080940f9e00313aa00013fd6e00316aa080c45f8080140f900013fd6f70300aa8f0000941f0017ebc0000054f70240f9ff0200ebe41a40faa1ffff54b70100b4e00316aae103152ae203142aee0f0194f403002a08000014e0030012f44f43a9f65742a9f70b40f9fd7bc4a8c0035fd6f4031f2a680240f9e00313aa080d40f900013fd680020012f44f43a9f65742a9f70b40f9fd7bc4a8c0035fd6"
+    },
+    {
+      "va": "0x5446d8",
+      "size": 80,
+      "bytes_le": "fd7bbfa9fd030091e003012ae103022ae4010094080080b9080008cb090140793fcd00710301005408654079c80000b4086868381f010071e0079f1afd7bc1a8c0035fd6e0031f2afd7bc1a8c0035fd6"
+    },
+    {
+      "va": "0x544e78",
+      "size": 144,
+      "bytes_le": "08781f121f041071498080528b2f00d06b01349104d1497ae903811ae8179f1a2a3d00125f6d0071e8010054ea03002a1f0100712c3d4092e8138a9a08e97bd3606968f8082840a94a0108cb4afd43935f010ceb890000540c796cf84c0000b406000014600140f9e9031f2a082840a94a0108cb4afd4393293d40925f0109eb69000054007969f8c0035fd6fd7bbfa9"
+    },
+    {
+      "va": "0x29054c",
+      "size": 324,
+      "bytes_le": "ffc301d1fd7b01a9fc6f02a9fa6703a9f85f04a9f65705a9f44f06a9fd43009140718052f303022af403012a68b50994a0c31fb86071805265b50994e00b00b98071805262b50994e00700b9a07180525fb50994f803002ac07180525cb50994f903002ae071805259b50994fa03002a0072805256b50994fb03002a2072805253b50994fc03002a4072805250b50994f503002a207e80524db50994f603002a407e80524ab50994f703002a2080805247b509949f0a007100020054b4020035a9c35fb8683e00123f01086be90b40b92411487ae90740b92411487a0413487a2413487a4413487a6413487a8413487aa412487a05000014683e0012df02086be412487a0410487ae0179f1a02000014e0031f2af44f46a9f65745a9f85f44a9fa6743a9fc6f42a9fd7b41a9ffc30191c0035fd6ff8301d1fd7b01a9fa6702a9f85f03a9"
+    },
+    {
+      "va": "0x1d186c",
+      "size": 64,
+      "bytes_le": "f50301aa417e0d9440060037e00315aad6020012e27d0d94a5b00c94e01b0079e00315aae07d0d94e01f0079e00315aabc870d94e01300b9e00315aa248b0d94"
+    },
+    {
+      "va": "0x1d1e94",
+      "size": 64,
+      "bytes_le": "f85f01a9f65702a9f44f03a9fd030091203c0012f303022a1baf0c94a830009008a10a91080140f9e80400b4a830009008e10991080140f917e15ea9ff0218eb"
+    },
+    {
+      "va": "0x1d1ff8",
+      "size": 64,
+      "bytes_le": "0825db1a280d00377b0700115fa33b6ba90b0054e003132ac2ae0c94880340f948ffffb4882e009008c142f9080140f917d55ea9ff0215eb80feff54f803002a"
+    },
+    {
+      "va": "0x1d2238",
+      "size": 64,
+      "bytes_le": "20060054e003152ae103162a17b90c9440ff0736e003152a32ae0c94680340f9c8feffb4883000f008e10991080140f914f15ea99f021ceb00feff54f703002a"
+    },
+    {
+      "va": "0x208154",
+      "size": 64,
+      "bytes_le": "44000014f5f2ffb4802e40f9aca30c94f603002ae003132a6bd60b94f303002ae00315aae203162ae103132a4823029440020036e00315aae203132ae303162a"
+    },
+    {
+      "va": "0x28fafc",
+      "size": 64,
+      "bytes_le": "df0218eb01feff5439000014170700b4e00313aa3e850a9401b809941f04107168060054e803002af403002ab916088be00313aa386bcc293b234129294b4039"
+    },
+    {
+      "va": "0x2909a4",
+      "size": 64,
+      "bytes_le": "f40300aa400040f9a00400b4f60302aaf303012a94810a9457b409941f041071e8030054f503002ac00240f990810a94f603002ae003152a3db4099408600a51"
+    },
+    {
+      "va": "0x290b2c",
+      "size": 64,
+      "bytes_le": "a80240f9e00315aa080940f900013fd6e00317aa32810a94f5b30994f803002ae00317aa30810a94f903002ae00317aa0c8b0a94fa03002ae00317aada810a94"
+    },
+    {
+      "va": "0x290bec",
+      "size": 64,
+      "bytes_le": "fd830091f50300aae00301aaf303022af40301aa02810a94c5b309941f041071280e0054f603002ae00314aafe800a94f703002ae003162aabb3099408600a51"
+    },
+    {
+      "va": "0x50ce04",
+      "size": 64,
+      "bytes_le": "56e20094fb0300aae00319aa5de20094f90300aaa0d240783fc3ff97e0020079e91e4079fa0317aaa8864179fc0318aa20bf0091e8060079a8f240b8e80600b9"
+    },
+    {
+      "va": "0x50e2c4",
+      "size": 64,
+      "bytes_le": "63f30094fb0300aae00319aa6af30094f90300aaa0d240780fbeff97e0020079e91e4079fc0318aaa8864179fa0318aa20bf0091e8060079a8f240b8e80600b9"
+    }
+  ],
+  "validation": {
+    "llvm_version": "17.0.0",
+    "selected_regions_disassembled": [
+      "0x1d4f10",
+      "0x1d21b0",
+      "0x290540",
+      "0x4ffbe4",
+      "0x5006a0",
+      "0x544f10",
+      "0x5446d8",
+      "0x544e78"
+    ],
+    "capstone": "not installed",
+    "runtime": false,
+    "actions_ci": false
+  },
+  "limitations": [
+    "No official Field23 name, full Record132 schema, or runtime validation.",
+    "Provider object identity remains unresolved; no PLA Field19 or ZA Plus103 promotion.",
+    "No client/schema change."
+  ]
+}
