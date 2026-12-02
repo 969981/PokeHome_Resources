@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d5293696a0870508a3aa0289485d3b835197f25a
+          ref: 8a0c5a7fb87eda58c68402e12cfa2bba5de62f60
           persist-credentials: false
           filter: blob:none
           sparse-checkout-cone-mode: false
@@ -34,10 +34,10 @@ jobs:
           python tools/audit_home41_save_serializers.py --self-test
       - name: Original ELF direct consumers and provider slot evidence
         run: |
-          python tools/audit_home41_personal_native_consumers.py --elf 57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf --out evidence/lgs47_native_consumers.json
+          python tools/audit_home41_personal_native_consumers.py --elf 57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf --out evidence/lgs48_native_consumers.json
       - uses: actions/upload-artifact@v4
         with:
-          name: lgs47-personal-native-consumers
-          path: evidence/lgs47_native_consumers.json
+          name: lgs48-personal-native-consumers
+          path: evidence/lgs48_native_consumers.json
           if-no-files-found: error
           retention-days: 30
