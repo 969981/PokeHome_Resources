@@ -1,0 +1,279 @@
+{
+  "stage": "LGS71",
+  "source": {
+    "repository": "969981/PokeHome_Resources",
+    "branch": "4.1.0",
+    "elf": "57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf",
+    "blob_sha": "1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28",
+    "size": 8261352,
+    "lgs70_commit": "84cd89dba2a489f7587237b66ea72299a61f3dde"
+  },
+  "method": "Original ELF PT_LOAD virtual-address mapping, DT_RELR bitmap decoding, aligned AArch64 instruction masks and local register provenance; no Capstone or runtime execution.",
+  "relr": {
+    "address": "0x5FF410",
+    "size": 4424,
+    "entry_size": 8,
+    "expanded_unique_locations": 27112,
+    "slots": [
+      {
+        "slot": 0,
+        "address": "0x77BA60",
+        "target": "0x1E2AEC",
+        "relr": true
+      },
+      {
+        "slot": 1,
+        "address": "0x77BA68",
+        "target": "0x1E2588",
+        "relr": true
+      },
+      {
+        "slot": 2,
+        "address": "0x77BA70",
+        "target": "0x1E25D8",
+        "relr": true
+      },
+      {
+        "slot": 3,
+        "address": "0x77BA78",
+        "target": "0x102B8",
+        "relr": true
+      },
+      {
+        "slot": 4,
+        "address": "0x77BA80",
+        "target": "0x1E2600",
+        "relr": true
+      },
+      {
+        "slot": 5,
+        "address": "0x77BA88",
+        "target": "0x1E2650",
+        "relr": true
+      },
+      {
+        "slot": 6,
+        "address": "0x77BA90",
+        "target": "0x1E2688",
+        "relr": true
+      },
+      {
+        "slot": 7,
+        "address": "0x77BA98",
+        "target": "0x1E2220",
+        "relr": true
+      },
+      {
+        "slot": 8,
+        "address": "0x77BAA0",
+        "target": "0x1E228C",
+        "relr": true
+      },
+      {
+        "slot": 9,
+        "address": "0x77BAA8",
+        "target": "0x1E2504",
+        "relr": true
+      },
+      {
+        "slot": 10,
+        "address": "0x77BAB0",
+        "target": "0x1C76D4",
+        "relr": true
+      },
+      {
+        "slot": 11,
+        "address": "0x77BAB8",
+        "target": "0x1C76D8",
+        "relr": true
+      },
+      {
+        "slot": 12,
+        "address": "0x77BAC0",
+        "target": "0x1C76DC",
+        "relr": true
+      }
+    ],
+    "got": [
+      {
+        "address": "0x7A2580",
+        "target": "0x7E5278",
+        "relr": true
+      },
+      {
+        "address": "0x7A2758",
+        "target": "0x77BA50",
+        "relr": true
+      }
+    ]
+  },
+  "global": {
+    "address": "0x7E5278",
+    "segment": "BSS",
+    "publication_function_candidate": "0x1C98FC",
+    "allocation_request": {
+      "at": "0x1C9928",
+      "size": 1616,
+      "alignment": 16,
+      "virtual_call": "0x1C994C"
+    },
+    "constructor_call": {
+      "at": "0x1C995C",
+      "target": "0x1F8F00"
+    },
+    "publication": [
+      [
+        "0x1C99BC",
+        "0xF942C2F7",
+        "LDR X23,[X23,#0x580] (GOT address)"
+      ],
+      [
+        "0x1C99C0",
+        "0xF94002E0",
+        "LDR X0,[X23]"
+      ],
+      [
+        "0x1C99C8",
+        "0xF90002F3",
+        "STR X19,[X23]"
+      ]
+    ],
+    "clear_sites": [
+      [
+        "0x1FAC6C",
+        "0xF900011F"
+      ],
+      [
+        "0x1FACD0",
+        "0xF900011F"
+      ]
+    ],
+    "status": "publication store and allocation/constructor path identified; constructor internals and all publication paths not closed"
+  },
+  "slot0": {
+    "address": "0x1E2AEC",
+    "got": "0x79F7B0",
+    "got_target": "0x767B80",
+    "evidence": [
+      [
+        "0x1E2B10",
+        "0xF9000009",
+        "primary VPtr replaced"
+      ],
+      [
+        "0x1E2B14",
+        "0xA904A00A",
+        "pair of subobject VPtr candidates written"
+      ],
+      [
+        "0x1E2B18",
+        "0xF9402C00",
+        "load member +0x58"
+      ],
+      [
+        "0x1E2B20",
+        "0xF8448C08",
+        "adjust receiver +0x48, load VPtr"
+      ],
+      [
+        "0x1E2B24",
+        "0xF9400D08",
+        "load slot +0x18"
+      ],
+      [
+        "0x1E2B28",
+        "0xD63F0100",
+        "indirect call"
+      ],
+      [
+        "0x1E2B2C",
+        "0xF9002E7F",
+        "clear member +0x58"
+      ]
+    ],
+    "status": "destructor-like cleanup strongly supported; exact ABI destructor kind and factory receiver dynamic type unresolved"
+  },
+  "record132": {
+    "writer": "0x1D4E94",
+    "readcopy": "0x1D4EC4",
+    "calls": [
+      {
+        "address": "0x1D09E8",
+        "kind": "readcopy",
+        "receiver": "X20",
+        "argument_setup": "MOV X0,X20 (0xAA1403E0)"
+      },
+      {
+        "address": "0x1D0A3C",
+        "kind": "readcopy",
+        "receiver": "X20",
+        "argument_setup": "MOV X0,X20 (0xAA1403E0)"
+      },
+      {
+        "address": "0x1D0B7C",
+        "kind": "writer",
+        "receiver": "X20",
+        "argument_setup": "MOV X0,X20 (0xAA1403E0)"
+      },
+      {
+        "address": "0x1D0F84",
+        "kind": "readcopy",
+        "receiver": "X20",
+        "argument_setup": "MOV X0,X20 (0xAA1403E0)"
+      },
+      {
+        "address": "0x1D1038",
+        "kind": "writer",
+        "receiver": "X20",
+        "argument_setup": "MOV X0,X20 (0xAA1403E0)"
+      },
+      {
+        "address": "0x1D1DE4",
+        "kind": "readcopy",
+        "receiver": "X20",
+        "argument_setup": "MOV X0,X20 (0xAA1403E0)"
+      },
+      {
+        "address": "0x1D1E2C",
+        "kind": "writer",
+        "receiver": "X20",
+        "argument_setup": "MOV X0,X20 (0xAA1403E0)"
+      }
+    ],
+    "receiver_paths": [
+      {
+        "global_load": "0x1D0974",
+        "pair_load": "0x1D0978",
+        "element_load": "0x1D0990",
+        "virtual_call": "0x1D09A0",
+        "comparison_helper": "0x1D29C4"
+      },
+      {
+        "global_load": "0x1D0F10",
+        "pair_load": "0x1D0F14",
+        "element_load": "0x1D0F24",
+        "virtual_call": "0x1D0F34",
+        "comparison_helper": "0x1D29C4"
+      },
+      {
+        "global_load": "0x1D1D74",
+        "pair_load": "0x1D1D78",
+        "element_load": "0x1D1D84",
+        "virtual_call": "0x1D1D94",
+        "comparison_helper": "0x1D29C4"
+      }
+    ],
+    "status": "independent receiver origin via global registry collection verified locally; equality to Manager+0x58 not proved"
+  },
+  "validation": {
+    "capstone": false,
+    "actions": false,
+    "runtime": false
+  },
+  "next": [
+    "trace 0x1F8F00 constructor and global collection publication",
+    "trace 0x1D29C4 comparison key",
+    "resolve actual dynamic VPtr of factory receiver at 0x1D9F08",
+    "prove or disprove Record132 receiver identity with Manager+0x58"
+  ]
+}
