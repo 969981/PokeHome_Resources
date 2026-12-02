@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: true
 env:
-  TARGET_SHA: 513ec437b7fcf131ebd49ff7f0bf9ae0953a255f
+  TARGET_SHA: 496f2511dba4c31cfa48fefb99b4d993606a6cca
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -195,6 +195,14 @@ jobs:
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['passed']==2 and d['approval']=='none'; a,b=d['cases']; x=a['candidates'][0]; assert x['rva']==a['truth_rva']; assert x['block_alignment']['similarity']==0.9375; assert x['experimental_score']>x['production_score']; assert b['candidates'][0]['experimental_score']==b['candidates'][1]['experimental_score']; assert all(c['approval']=='requires-independent-review' for r in d['cases'] for c in r['candidates'])" $out
             if ($LASTEXITCODE -ne 0) { throw 'Experimental block similarity contract mismatch' }
           }
+          Invoke-PrivateStage 'native-upgrade-mutation-benchmark' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $out = Join-Path $audit 'native-upgrade-mutation-benchmark.json'
+            python scripts/runtime/native_upgrade_mutation_benchmark.py --elf $elf --manifest (Join-Path $audit 'native-upgrade-callgraph.json') --history (Join-Path $audit 'historical-41-fingerprints.json') --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Controlled original ELF mutation benchmark failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['historical_sample_count']==23; n=d['mutated_functions']; assert 0<n<=23 and len(d['excluded'])+n==23 and len(d['rows'])==len(d['edits'])==n; assert d['decoy_pool_functions']>=23; assert d['baseline_elf_sha256']!=d['mutated_elf_sha256']; assert all(d[k]['missing_truth']+d[k]['retained_truth']==n for k in ('production','experimental')); assert all(r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Mutation benchmark accounting mismatch' }
+          }
           if ($script:failed) { exit 1 }
       - name: Preserve audit and bounded diagnostics privately
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
@@ -216,7 +224,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json')) {
+            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
