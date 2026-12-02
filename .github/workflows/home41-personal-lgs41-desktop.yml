@@ -12,7 +12,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     env:
-      TARGET_SHA: b4a1548dbc16b3402d43fa46f783ee7604292b4e
+      TARGET_SHA: 64687706620f55c66ca22e0492e51e5c21d23afc
       CARGO_INCREMENTAL: '0'
     steps:
       - name: Enable long checkout paths
@@ -49,6 +49,7 @@ jobs:
           npm ci --no-audit --no-fund *> (Join-Path $env:RUNNER_TEMP 'lgs38-npm.log')
           if ($LASTEXITCODE -ne 0) { throw 'Private npm install failed' }
       - name: Existing portable release build and native standalone sidecar verification
+        id: portable_build
         working-directory: target
         shell: pwsh
         run: |
@@ -83,6 +84,7 @@ jobs:
           if (-not (Select-String -Path $log -Pattern '^LGS38 PACKAGED RUST SIDECAR PERSONAL UPDATER PASS$' -Quiet)) { throw 'Real sidecar marker missing' }
           Write-Output 'Packaged Rust sidecar HTTP updater PASS'
       - name: Install pinned browser and installer test tooling
+        id: tooling
         working-directory: target/tauri2-app/frontend
         shell: pwsh
         run: |
@@ -91,6 +93,7 @@ jobs:
           npm install --prefix (Join-Path $env:RUNNER_TEMP 'lgs38-cli') --no-save --package-lock=false --no-audit --no-fund @tauri-apps/cli@2.9.1 *> (Join-Path $env:RUNNER_TEMP 'lgs38-cli.log')
           if ($LASTEXITCODE -ne 0) { throw 'Tauri CLI setup failed' }
       - name: Extract ZIP and exercise native PersonalData WebView
+        id: portable_webview
         working-directory: target/tauri2-app/frontend
         shell: pwsh
         run: |
@@ -109,7 +112,184 @@ jobs:
           node tests/browser/portable-desktop-smoke.mjs (Join-Path $extract 'homelive-desktop.exe') (Join-Path $env:RUNNER_TEMP 'lgs38-webview-data') $manifest.protocolVersion --personal *> $log
           $rc = $LASTEXITCODE
           Select-String -Path $log -Pattern '^PASS [A-Za-z0-9 ·.-]+$' | ForEach-Object { $_.Line }
-          if ($rc -ne 0 -or -not (Select-String -Path $log -Pattern '^PASS LGS41 native PersonalData button interaction and query$' -Quiet)) { throw 'Native PersonalData WebView smoke failed' }
+          if ($rc -ne 0 -or -not (Select-String -Path $log -Pattern '^PASS LGS41 native PersonalData button interaction and query
+      - name: Bundle NSIS from the verified release build
+        id: nsis_bundle
+        if: ${{ !cancelled() && steps.portable_build.outcome == 'success' && steps.tooling.outcome == 'success' }}
+        working-directory: target/tauri2-app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cli = Join-Path $env:RUNNER_TEMP 'lgs38-cli/node_modules/.bin/tauri.cmd'
+          $log = Join-Path $env:RUNNER_TEMP 'lgs38-nsis.log'
+          & $cli bundle --bundles nsis --config src-tauri/tauri.home-images.conf.json *> $log
+          if ($LASTEXITCODE -ne 0) { throw 'NSIS bundling failed' }
+          $setup = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*.exe')
+          if ($setup.Count -ne 1) { throw 'NSIS setup missing or ambiguous' }
+          Write-Output 'NSIS bundle PASS'
+      - name: Silent NSIS install, native WebView launch and uninstall
+        if: ${{ !cancelled() && steps.nsis_bundle.outcome == 'success' }}
+        working-directory: target/tauri2-app/frontend
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = @(Get-ChildItem ../src-tauri/target/release/bundle/nsis -Filter '*.exe')
+          if ($setup.Count -ne 1) { throw 'NSIS setup missing or ambiguous' }
+          $dir = Join-Path $env:RUNNER_TEMP 'lgs38-installed'
+          if (Test-Path $dir) { throw 'Install target already exists' }
+          $manifest = Get-Content (Join-Path $env:RUNNER_TEMP 'lgs38-package/HomeLive-Desktop-win-x64-portable/RELEASE-MANIFEST.json') -Raw | ConvertFrom-Json
+          $uninstaller = Join-Path $dir 'uninstall.exe'
+          try {
+            $p = Start-Process -FilePath $setup[0].FullName -ArgumentList @('/S', "/D=$dir") -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw 'NSIS installation failed' }
+            $exe = Join-Path $dir 'homelive-desktop.exe'
+            $hostExe = Join-Path $dir 'homelive-host.exe'
+            if (-not (Test-Path $exe) -or -not (Test-Path $hostExe) -or -not (Test-Path $uninstaller)) { throw 'Installed executables missing' }
+            $expected = $manifest.files | Where-Object name -eq 'homelive-host.exe'
+            if ((Get-FileHash $hostExe -Algorithm SHA256).Hash -ine $expected.sha256) { throw 'Installed Host mismatch' }
+            Write-Output 'NSIS installation and Host hash PASS'
+            $log = Join-Path $env:RUNNER_TEMP 'lgs38-installed-webview.log'
+            node tests/browser/portable-desktop-smoke.mjs $exe (Join-Path $env:RUNNER_TEMP 'lgs38-installed-data') $manifest.protocolVersion *> $log
+            $rc = $LASTEXITCODE
+            Select-String -Path $log -Pattern '^PASS [A-Za-z0-9 ·.-]+$' | ForEach-Object { $_.Line }
+            $smokeFailed = $rc -ne 0 -or -not (Select-String -Path $log -Pattern '^PASS Desktop graceful close and native startup log
+          } finally {
+            if (Test-Path $uninstaller) {
+              $u = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+              if ($u.ExitCode -ne 0) { throw 'NSIS uninstall failed' }
+            }
+          }
+          if ((Test-Path (Join-Path $dir 'homelive-desktop.exe')) -or (Test-Path (Join-Path $dir 'homelive-host.exe'))) { throw 'Installed executables remain after uninstall' }
+          Write-Output 'NSIS uninstall PASS'
+          if ($smokeFailed) { throw 'Installed native desktop smoke failed' }
+      - name: Remove private source and all private outputs
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item target -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $env:RUNNER_TEMP 'lgs38-*') -Recurse -Force -ErrorAction SilentlyContinue
+ -Quiet)) {
+            $markers = [ordered]@{
+              'CDP_ENDPOINT_UNAVAILABLE' = 'WebView2 CDP endpoint unavailable'
+              'NATIVE_TARGET_NOT_FOUND' = 'Native Tauri WebView target not found'
+              'DESKTOP_EARLY_EXIT' = 'Desktop exited before WebView startup'
+              'DESKTOP_CLOSE_FAILED' = 'Desktop did not close cleanly|CloseMainWindow failed'
+              'WEBVIEW_POLICY_FAILED' = 'Refusing to overwrite existing WebView2 app policy|Failed to remove temporary WebView2 policy'
+              'PLAYWRIGHT_TIMEOUT' = 'TimeoutError|Timeout [0-9]+ms exceeded'
+              'ASSERTION_FAILED' = 'AssertionError'
+              'PAGE_ERRORS' = 'Uncaught WebView errors'
+              'ICON_MISSING' = 'Native icon missing'
+              'SHELL_LOG_UNAVAILABLE' = 'DESKTOP_LOG_UNAVAILABLE'
+            }
+            foreach ($entry in $markers.GetEnumerator()) {
+              if (Select-String -LiteralPath $log -Pattern $entry.Value -Quiet) { Write-Output ('DIAGNOSTIC ' + $entry.Key) }
+            }
+            Write-Output ('WEBVIEW_EXIT_CODE ' + $rc)
+            throw 'Native PersonalData WebView smoke failed'
+          }
+      - name: Bundle NSIS from the verified release build
+        working-directory: target/tauri2-app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cli = Join-Path $env:RUNNER_TEMP 'lgs38-cli/node_modules/.bin/tauri.cmd'
+          $log = Join-Path $env:RUNNER_TEMP 'lgs38-nsis.log'
+          & $cli bundle --bundles nsis --config src-tauri/tauri.home-images.conf.json *> $log
+          if ($LASTEXITCODE -ne 0) { throw 'NSIS bundling failed' }
+          $setup = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*.exe')
+          if ($setup.Count -ne 1) { throw 'NSIS setup missing or ambiguous' }
+          Write-Output 'NSIS bundle PASS'
+      - name: Silent NSIS install, native WebView launch and uninstall
+        working-directory: target/tauri2-app/frontend
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = @(Get-ChildItem ../src-tauri/target/release/bundle/nsis -Filter '*.exe')
+          if ($setup.Count -ne 1) { throw 'NSIS setup missing or ambiguous' }
+          $dir = Join-Path $env:RUNNER_TEMP 'lgs38-installed'
+          if (Test-Path $dir) { throw 'Install target already exists' }
+          $manifest = Get-Content (Join-Path $env:RUNNER_TEMP 'lgs38-package/HomeLive-Desktop-win-x64-portable/RELEASE-MANIFEST.json') -Raw | ConvertFrom-Json
+          $uninstaller = Join-Path $dir 'uninstall.exe'
+          try {
+            $p = Start-Process -FilePath $setup[0].FullName -ArgumentList @('/S', "/D=$dir") -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw 'NSIS installation failed' }
+            $exe = Join-Path $dir 'homelive-desktop.exe'
+            $hostExe = Join-Path $dir 'homelive-host.exe'
+            if (-not (Test-Path $exe) -or -not (Test-Path $hostExe) -or -not (Test-Path $uninstaller)) { throw 'Installed executables missing' }
+            $expected = $manifest.files | Where-Object name -eq 'homelive-host.exe'
+            if ((Get-FileHash $hostExe -Algorithm SHA256).Hash -ine $expected.sha256) { throw 'Installed Host mismatch' }
+            Write-Output 'NSIS installation and Host hash PASS'
+            $log = Join-Path $env:RUNNER_TEMP 'lgs38-installed-webview.log'
+            node tests/browser/portable-desktop-smoke.mjs $exe (Join-Path $env:RUNNER_TEMP 'lgs38-installed-data') $manifest.protocolVersion *> $log
+            $rc = $LASTEXITCODE
+            Select-String -Path $log -Pattern '^PASS [A-Za-z0-9 ·.-]+$' | ForEach-Object { $_.Line }
+            if ($rc -ne 0 -or -not (Select-String -Path $log -Pattern '^PASS Desktop graceful close and native startup log$' -Quiet)) { throw 'Installed native desktop smoke failed' }
+          } finally {
+            if (Test-Path $uninstaller) {
+              $u = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+              if ($u.ExitCode -ne 0) { throw 'NSIS uninstall failed' }
+            }
+          }
+          if ((Test-Path (Join-Path $dir 'homelive-desktop.exe')) -or (Test-Path (Join-Path $dir 'homelive-host.exe'))) { throw 'Installed executables remain after uninstall' }
+          Write-Output 'NSIS uninstall PASS'
+      - name: Remove private source and all private outputs
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item target -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $env:RUNNER_TEMP 'lgs38-*') -Recurse -Force -ErrorAction SilentlyContinue
+ -Quiet)
+            if ($smokeFailed) {
+              $markers = [ordered]@{
+                'CDP_ENDPOINT_UNAVAILABLE' = 'WebView2 CDP endpoint unavailable'
+                'NATIVE_TARGET_NOT_FOUND' = 'Native Tauri WebView target not found'
+                'DESKTOP_EARLY_EXIT' = 'Desktop exited before WebView startup'
+                'DESKTOP_CLOSE_FAILED' = 'Desktop did not close cleanly|CloseMainWindow failed'
+                'WEBVIEW_POLICY_FAILED' = 'Refusing to overwrite existing WebView2 app policy|Failed to remove temporary WebView2 policy'
+                'PLAYWRIGHT_TIMEOUT' = 'TimeoutError|Timeout [0-9]+ms exceeded'
+                'ASSERTION_FAILED' = 'AssertionError'
+                'PAGE_ERRORS' = 'Uncaught WebView errors'
+                'ICON_MISSING' = 'Native icon missing'
+                'SHELL_LOG_UNAVAILABLE' = 'DESKTOP_LOG_UNAVAILABLE'
+              }
+              foreach ($entry in $markers.GetEnumerator()) {
+                if (Select-String -LiteralPath $log -Pattern $entry.Value -Quiet) { Write-Output ('DIAGNOSTIC ' + $entry.Key) }
+              }
+              Write-Output ('WEBVIEW_EXIT_CODE ' + $rc)
+            }
+          } finally {
+            if (Test-Path $uninstaller) {
+              $u = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+              if ($u.ExitCode -ne 0) { throw 'NSIS uninstall failed' }
+            }
+          }
+          if ((Test-Path (Join-Path $dir 'homelive-desktop.exe')) -or (Test-Path (Join-Path $dir 'homelive-host.exe'))) { throw 'Installed executables remain after uninstall' }
+          Write-Output 'NSIS uninstall PASS'
+      - name: Remove private source and all private outputs
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item target -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $env:RUNNER_TEMP 'lgs38-*') -Recurse -Force -ErrorAction SilentlyContinue
+ -Quiet)) {
+            $markers = [ordered]@{
+              'CDP_ENDPOINT_UNAVAILABLE' = 'WebView2 CDP endpoint unavailable'
+              'NATIVE_TARGET_NOT_FOUND' = 'Native Tauri WebView target not found'
+              'DESKTOP_EARLY_EXIT' = 'Desktop exited before WebView startup'
+              'DESKTOP_CLOSE_FAILED' = 'Desktop did not close cleanly|CloseMainWindow failed'
+              'WEBVIEW_POLICY_FAILED' = 'Refusing to overwrite existing WebView2 app policy|Failed to remove temporary WebView2 policy'
+              'PLAYWRIGHT_TIMEOUT' = 'TimeoutError|Timeout [0-9]+ms exceeded'
+              'ASSERTION_FAILED' = 'AssertionError'
+              'PAGE_ERRORS' = 'Uncaught WebView errors'
+              'ICON_MISSING' = 'Native icon missing'
+              'SHELL_LOG_UNAVAILABLE' = 'DESKTOP_LOG_UNAVAILABLE'
+            }
+            foreach ($entry in $markers.GetEnumerator()) {
+              if (Select-String -LiteralPath $log -Pattern $entry.Value -Quiet) { Write-Output ('DIAGNOSTIC ' + $entry.Key) }
+            }
+            Write-Output ('WEBVIEW_EXIT_CODE ' + $rc)
+            throw 'Native PersonalData WebView smoke failed'
+          }
       - name: Bundle NSIS from the verified release build
         working-directory: target/tauri2-app
         shell: pwsh
