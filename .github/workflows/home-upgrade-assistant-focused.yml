@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: true
 env:
-  TARGET_SHA: 2649461a1260423c42dfe115628010611b4a164f
+  TARGET_SHA: c253b2011023817945815ed2ddbaa7fd019440b9
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -345,7 +345,7 @@ jobs:
             $out = Join-Path $audit 'native-upgrade-holder-indirect.json'
             python scripts/runtime/native_upgrade_vptr_indirect.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --holder (Join-Path $audit 'native-upgrade-holder-migration.json') --output $out
             if ($LASTEXITCODE -ne 0) { throw 'Holder indirect scan failed' }
-            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['screened_candidates']==23 and len({r['vptr'] for r in d['rows']})==23 and all(r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'; print(json.dumps({'screened':d['screened_candidates'],'cells':d['data_cell_candidate_count'],'publications':sum(len(r['publications']) for r in d['rows'])}))" $out
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['screened_candidates']==23 and len({r['vptr'] for r in d['rows']})==23; assert len(d['cell_context'])==d['data_cell_candidate_count']==136; assert sum(r['load_count'] for r in d['cell_context'])==d['cell_load_count']; assert sum(r['load_count']>0 for r in d['cell_context'])==d['referenced_cell_count']; assert all(r['load_count']>=len(r['retained_loads']) and r['approval']=='requires-independent-review' for r in d['cell_context']) and all(r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'; print(json.dumps({'screened':d['screened_candidates'],'cells':d['data_cell_candidate_count'],'publications':sum(len(r['publications']) for r in d['rows']),'referenced_cells':d['referenced_cell_count'],'loads':d['cell_load_count']}))" $out
             if ($LASTEXITCODE -ne 0) { throw 'Holder indirect report contract mismatch' }
           }
           if ($script:failed) { exit 1 }
