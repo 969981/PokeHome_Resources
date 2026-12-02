@@ -1,0 +1,716 @@
+{
+  "stage": "LGS56",
+  "source": {
+    "path": "57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf",
+    "sha256": "bdb558f795710a89aee1af7ed3b5de359a4ca0b4fef6dcdca62e597b9d45df7a",
+    "bytes": 8261352,
+    "method": "GitHub base64 file retrieval, independent SHA256, ELF64 PT_LOAD/PT_DYNAMIC and RELR decoding, selected ARM64 instruction word decode",
+    "relr_count": 27112
+  },
+  "registry": {
+    "cell": "0x7a5d78",
+    "relr": true,
+    "relative_target": "0xb15c78",
+    "qualification": "Address identity verified; runtime publication and mode mapping not verified."
+  },
+  "slot78": [
+    {
+      "mode": 0,
+      "cell": "0x799078",
+      "relr": true,
+      "target": "0x541978",
+      "record_lookup": "0x5424c8",
+      "field_vtable_offset": 32,
+      "field_index": 14,
+      "window": [
+        {
+          "pc": "0x541978",
+          "word": "a9bf7bfd"
+        },
+        {
+          "pc": "0x54197c",
+          "word": "910003fd"
+        },
+        {
+          "pc": "0x541980",
+          "word": "2a0103e0"
+        },
+        {
+          "pc": "0x541984",
+          "word": "2a0203e1"
+        },
+        {
+          "pc": "0x541988",
+          "word": "940002d0"
+        },
+        {
+          "pc": "0x54198c",
+          "word": "b9800008"
+        },
+        {
+          "pc": "0x541990",
+          "word": "cb080008"
+        },
+        {
+          "pc": "0x541994",
+          "word": "79400109"
+        },
+        {
+          "pc": "0x541998",
+          "word": "7100853f"
+        },
+        {
+          "pc": "0x54199c",
+          "word": "540000c3"
+        },
+        {
+          "pc": "0x5419a0",
+          "word": "79404108"
+        },
+        {
+          "pc": "0x5419a4",
+          "word": "b4000088"
+        },
+        {
+          "pc": "0x5419a8",
+          "word": "38686800"
+        },
+        {
+          "pc": "0x5419ac",
+          "word": "a8c17bfd"
+        },
+        {
+          "pc": "0x5419b0",
+          "word": "d65f03c0"
+        },
+        {
+          "pc": "0x5419b4",
+          "word": "2a1f03e0"
+        },
+        {
+          "pc": "0x5419b8",
+          "word": "a8c17bfd"
+        },
+        {
+          "pc": "0x5419bc",
+          "word": "d65f03c0"
+        }
+      ]
+    },
+    {
+      "mode": 1,
+      "cell": "0x798bd8",
+      "relr": true,
+      "target": "0x53e778",
+      "record_lookup": "0x53f468",
+      "field_vtable_offset": 32,
+      "field_index": 14,
+      "window": [
+        {
+          "pc": "0x53e778",
+          "word": "a9bf7bfd"
+        },
+        {
+          "pc": "0x53e77c",
+          "word": "910003fd"
+        },
+        {
+          "pc": "0x53e780",
+          "word": "2a0103e0"
+        },
+        {
+          "pc": "0x53e784",
+          "word": "2a0203e1"
+        },
+        {
+          "pc": "0x53e788",
+          "word": "94000338"
+        },
+        {
+          "pc": "0x53e78c",
+          "word": "b9800008"
+        },
+        {
+          "pc": "0x53e790",
+          "word": "cb080008"
+        },
+        {
+          "pc": "0x53e794",
+          "word": "79400109"
+        },
+        {
+          "pc": "0x53e798",
+          "word": "7100853f"
+        },
+        {
+          "pc": "0x53e79c",
+          "word": "540000c3"
+        },
+        {
+          "pc": "0x53e7a0",
+          "word": "79404108"
+        },
+        {
+          "pc": "0x53e7a4",
+          "word": "b4000088"
+        },
+        {
+          "pc": "0x53e7a8",
+          "word": "38686800"
+        },
+        {
+          "pc": "0x53e7ac",
+          "word": "a8c17bfd"
+        },
+        {
+          "pc": "0x53e7b0",
+          "word": "d65f03c0"
+        },
+        {
+          "pc": "0x53e7b4",
+          "word": "2a1f03e0"
+        },
+        {
+          "pc": "0x53e7b8",
+          "word": "a8c17bfd"
+        },
+        {
+          "pc": "0x53e7bc",
+          "word": "d65f03c0"
+        }
+      ]
+    },
+    {
+      "mode": 2,
+      "cell": "0x799650",
+      "relr": true,
+      "target": "0x545c88",
+      "record_lookup": "0x5468c8",
+      "field_vtable_offset": 32,
+      "field_index": 14,
+      "window": [
+        {
+          "pc": "0x545c88",
+          "word": "a9bf7bfd"
+        },
+        {
+          "pc": "0x545c8c",
+          "word": "910003fd"
+        },
+        {
+          "pc": "0x545c90",
+          "word": "2a0103e0"
+        },
+        {
+          "pc": "0x545c94",
+          "word": "2a0203e1"
+        },
+        {
+          "pc": "0x545c98",
+          "word": "9400030c"
+        },
+        {
+          "pc": "0x545c9c",
+          "word": "b9800008"
+        },
+        {
+          "pc": "0x545ca0",
+          "word": "cb080008"
+        },
+        {
+          "pc": "0x545ca4",
+          "word": "79400109"
+        },
+        {
+          "pc": "0x545ca8",
+          "word": "7100853f"
+        },
+        {
+          "pc": "0x545cac",
+          "word": "540000c3"
+        },
+        {
+          "pc": "0x545cb0",
+          "word": "79404108"
+        },
+        {
+          "pc": "0x545cb4",
+          "word": "b4000088"
+        },
+        {
+          "pc": "0x545cb8",
+          "word": "38686800"
+        },
+        {
+          "pc": "0x545cbc",
+          "word": "a8c17bfd"
+        },
+        {
+          "pc": "0x545cc0",
+          "word": "d65f03c0"
+        },
+        {
+          "pc": "0x545cc4",
+          "word": "2a1f03e0"
+        },
+        {
+          "pc": "0x545cc8",
+          "word": "a8c17bfd"
+        },
+        {
+          "pc": "0x545ccc",
+          "word": "d65f03c0"
+        }
+      ]
+    },
+    {
+      "mode": 3,
+      "cell": "0x7991c8",
+      "relr": true,
+      "target": "0x542a80",
+      "record_lookup": "0x543738",
+      "field_vtable_offset": 32,
+      "field_index": 14,
+      "window": [
+        {
+          "pc": "0x542a80",
+          "word": "a9bf7bfd"
+        },
+        {
+          "pc": "0x542a84",
+          "word": "910003fd"
+        },
+        {
+          "pc": "0x542a88",
+          "word": "2a0103e0"
+        },
+        {
+          "pc": "0x542a8c",
+          "word": "2a0203e1"
+        },
+        {
+          "pc": "0x542a90",
+          "word": "9400032a"
+        },
+        {
+          "pc": "0x542a94",
+          "word": "b9800008"
+        },
+        {
+          "pc": "0x542a98",
+          "word": "cb080008"
+        },
+        {
+          "pc": "0x542a9c",
+          "word": "79400109"
+        },
+        {
+          "pc": "0x542aa0",
+          "word": "7100853f"
+        },
+        {
+          "pc": "0x542aa4",
+          "word": "540000c3"
+        },
+        {
+          "pc": "0x542aa8",
+          "word": "79404108"
+        },
+        {
+          "pc": "0x542aac",
+          "word": "b4000088"
+        },
+        {
+          "pc": "0x542ab0",
+          "word": "38686800"
+        },
+        {
+          "pc": "0x542ab4",
+          "word": "a8c17bfd"
+        },
+        {
+          "pc": "0x542ab8",
+          "word": "d65f03c0"
+        },
+        {
+          "pc": "0x542abc",
+          "word": "2a1f03e0"
+        },
+        {
+          "pc": "0x542ac0",
+          "word": "a8c17bfd"
+        },
+        {
+          "pc": "0x542ac4",
+          "word": "d65f03c0"
+        }
+      ]
+    },
+    {
+      "mode": 4,
+      "cell": "0x798e18",
+      "relr": true,
+      "target": "0x53ff1c",
+      "record_lookup": "0x540b68",
+      "field_vtable_offset": 32,
+      "field_index": 14,
+      "window": [
+        {
+          "pc": "0x53ff1c",
+          "word": "a9bf7bfd"
+        },
+        {
+          "pc": "0x53ff20",
+          "word": "910003fd"
+        },
+        {
+          "pc": "0x53ff24",
+          "word": "2a0103e0"
+        },
+        {
+          "pc": "0x53ff28",
+          "word": "2a0203e1"
+        },
+        {
+          "pc": "0x53ff2c",
+          "word": "9400030f"
+        },
+        {
+          "pc": "0x53ff30",
+          "word": "b9800008"
+        },
+        {
+          "pc": "0x53ff34",
+          "word": "cb080008"
+        },
+        {
+          "pc": "0x53ff38",
+          "word": "79400109"
+        },
+        {
+          "pc": "0x53ff3c",
+          "word": "7100853f"
+        },
+        {
+          "pc": "0x53ff40",
+          "word": "540000c3"
+        },
+        {
+          "pc": "0x53ff44",
+          "word": "79404108"
+        },
+        {
+          "pc": "0x53ff48",
+          "word": "b4000088"
+        },
+        {
+          "pc": "0x53ff4c",
+          "word": "38686800"
+        },
+        {
+          "pc": "0x53ff50",
+          "word": "a8c17bfd"
+        },
+        {
+          "pc": "0x53ff54",
+          "word": "d65f03c0"
+        },
+        {
+          "pc": "0x53ff58",
+          "word": "2a1f03e0"
+        },
+        {
+          "pc": "0x53ff5c",
+          "word": "a8c17bfd"
+        },
+        {
+          "pc": "0x53ff60",
+          "word": "d65f03c0"
+        }
+      ]
+    },
+    {
+      "mode": 5,
+      "cell": "0x7998b0",
+      "relr": true,
+      "target": "0x549bf8",
+      "record_lookup": "0x54a828",
+      "field_vtable_offset": 32,
+      "field_index": 14,
+      "window": [
+        {
+          "pc": "0x549bf8",
+          "word": "a9bf7bfd"
+        },
+        {
+          "pc": "0x549bfc",
+          "word": "910003fd"
+        },
+        {
+          "pc": "0x549c00",
+          "word": "2a0103e0"
+        },
+        {
+          "pc": "0x549c04",
+          "word": "2a0203e1"
+        },
+        {
+          "pc": "0x549c08",
+          "word": "94000308"
+        },
+        {
+          "pc": "0x549c0c",
+          "word": "b9800008"
+        },
+        {
+          "pc": "0x549c10",
+          "word": "cb080008"
+        },
+        {
+          "pc": "0x549c14",
+          "word": "79400109"
+        },
+        {
+          "pc": "0x549c18",
+          "word": "7100853f"
+        },
+        {
+          "pc": "0x549c1c",
+          "word": "540000c3"
+        },
+        {
+          "pc": "0x549c20",
+          "word": "79404108"
+        },
+        {
+          "pc": "0x549c24",
+          "word": "b4000088"
+        },
+        {
+          "pc": "0x549c28",
+          "word": "38686800"
+        },
+        {
+          "pc": "0x549c2c",
+          "word": "a8c17bfd"
+        },
+        {
+          "pc": "0x549c30",
+          "word": "d65f03c0"
+        },
+        {
+          "pc": "0x549c34",
+          "word": "2a1f03e0"
+        },
+        {
+          "pc": "0x549c38",
+          "word": "a8c17bfd"
+        },
+        {
+          "pc": "0x549c3c",
+          "word": "d65f03c0"
+        }
+      ]
+    },
+    {
+      "mode": 7,
+      "cell": "0x799408",
+      "relr": true,
+      "target": "0x54427c",
+      "record_lookup": "0x544e78",
+      "field_vtable_offset": 32,
+      "field_index": 14,
+      "window": [
+        {
+          "pc": "0x54427c",
+          "word": "a9bf7bfd"
+        },
+        {
+          "pc": "0x544280",
+          "word": "910003fd"
+        },
+        {
+          "pc": "0x544284",
+          "word": "2a0103e0"
+        },
+        {
+          "pc": "0x544288",
+          "word": "2a0203e1"
+        },
+        {
+          "pc": "0x54428c",
+          "word": "940002fb"
+        },
+        {
+          "pc": "0x544290",
+          "word": "b9800008"
+        },
+        {
+          "pc": "0x544294",
+          "word": "cb080008"
+        },
+        {
+          "pc": "0x544298",
+          "word": "79400109"
+        },
+        {
+          "pc": "0x54429c",
+          "word": "7100853f"
+        },
+        {
+          "pc": "0x5442a0",
+          "word": "540000c3"
+        },
+        {
+          "pc": "0x5442a4",
+          "word": "79404108"
+        },
+        {
+          "pc": "0x5442a8",
+          "word": "b4000088"
+        },
+        {
+          "pc": "0x5442ac",
+          "word": "38686800"
+        },
+        {
+          "pc": "0x5442b0",
+          "word": "a8c17bfd"
+        },
+        {
+          "pc": "0x5442b4",
+          "word": "d65f03c0"
+        },
+        {
+          "pc": "0x5442b8",
+          "word": "2a1f03e0"
+        },
+        {
+          "pc": "0x5442bc",
+          "word": "a8c17bfd"
+        },
+        {
+          "pc": "0x5442c0",
+          "word": "d65f03c0"
+        }
+      ]
+    }
+  ],
+  "last_flag23": {
+    "fde": {
+      "start": "0x1d21b0",
+      "length": 364,
+      "end_exclusive": "0x1d231c",
+      "source": "derived/4.1.0/Ghidra_12.2_Run_42763137320/fde_recovery.csv",
+      "ghidra_status": "UNMAPPED"
+    },
+    "call": "0x1d2244",
+    "target": "0x5006a0",
+    "post_call": "TBZ W0,#0,0x1d2230",
+    "next_true_path_call": "0x4fdb18",
+    "window": [
+      {
+        "pc": "0x1d2224",
+        "word": "f943cb7b"
+      },
+      {
+        "pc": "0x1d2228",
+        "word": "14000005"
+      },
+      {
+        "pc": "0x1d222c",
+        "word": "d503201f"
+      },
+      {
+        "pc": "0x1d2230",
+        "word": "110006d6"
+      },
+      {
+        "pc": "0x1d2234",
+        "word": "6b1a02df"
+      },
+      {
+        "pc": "0x1d2238",
+        "word": "54000620"
+      },
+      {
+        "pc": "0x1d223c",
+        "word": "2a1503e0"
+      },
+      {
+        "pc": "0x1d2240",
+        "word": "2a1603e1"
+      },
+      {
+        "pc": "0x1d2244",
+        "word": "940cb917"
+      },
+      {
+        "pc": "0x1d2248",
+        "word": "3607ff40"
+      },
+      {
+        "pc": "0x1d224c",
+        "word": "2a1503e0"
+      },
+      {
+        "pc": "0x1d2250",
+        "word": "940cae32"
+      },
+      {
+        "pc": "0x1d2254",
+        "word": "f9400368"
+      },
+      {
+        "pc": "0x1d2258",
+        "word": "b4fffec8"
+      },
+      {
+        "pc": "0x1d225c",
+        "word": "f0003088"
+      },
+      {
+        "pc": "0x1d2260",
+        "word": "9109e108"
+      },
+      {
+        "pc": "0x1d2264",
+        "word": "f9400108"
+      },
+      {
+        "pc": "0x1d2268",
+        "word": "a95ef114"
+      },
+      {
+        "pc": "0x1d226c",
+        "word": "eb1c029f"
+      },
+      {
+        "pc": "0x1d2270",
+        "word": "54fffe00"
+      },
+      {
+        "pc": "0x1d2274",
+        "word": "2a0003f7"
+      },
+      {
+        "pc": "0x1d2278",
+        "word": "d503201f"
+      },
+      {
+        "pc": "0x1d227c",
+        "word": "d503201f"
+      },
+      {
+        "pc": "0x1d2280",
+        "word": "f9400298"
+      }
+    ]
+  },
+  "limitations": [
+    "Selected instruction-word decoding, not complete independent disassembler or path-sensitive CFG.",
+    "FDE ownership taken from existing recovery CSV; decompiled function absent at expected path.",
+    "LGS51/LGS52 not yet run; no runtime or semantic promotion.",
+    "No client or schema change."
+  ]
+}
