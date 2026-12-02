@@ -1,0 +1,183 @@
+name: HOME 4.1.0 LGS102 native species conversion table
+
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-personal-lgs102-species.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf
+            derived/4.1.0/PersonalDataCore/lgs72_registry_registration_descriptor_evidence.json
+          sparse-checkout-cone-mode: false
+      - name: Install pinned independent disassembler
+        run: python -m pip install capstone==5.0.6 pyelftools==0.32 unicorn==2.1.4
+      - name: Verify ELF and collect independent evidence
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, json, struct
+          from pathlib import Path
+          from collections import defaultdict
+          from elftools.elf.elffile import ELFFile
+          from capstone import Cs, CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN
+          from capstone.arm64_const import ARM64_OP_IMM
+          p=Path('57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf')
+          data=p.read_bytes()
+          assert len(data)==8261352, len(data)
+          assert hashlib.sha1(('blob %d\0'%len(data)).encode()+data).hexdigest()=='1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28'
+          baseline=json.loads(Path('derived/4.1.0/PersonalDataCore/lgs72_registry_registration_descriptor_evidence.json').read_text())
+          sites=[int(x,16) for x in baseline['collection']['end_write_sites']]
+          assert len(set(sites))==10
+          hx=lambda x: hex(x)
+          with p.open('rb') as f:
+              elf=ELFFile(f)
+              assert elf['e_machine']=='EM_AARCH64'
+              segs=[(int(s['p_vaddr']),int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_LOAD' and s['p_flags']&1]
+          def read(va,n):
+              for v,o,l in segs:
+                  if v<=va and va+n<=v+l:
+                      return data[o+va-v:o+va-v+n]
+              raise ValueError('not executable file-backed VA '+hx(va))
+          md=Cs(CS_ARCH_ARM64,CS_MODE_LITTLE_ENDIAN)
+          md.detail=True
+          def direct_target(w,pc):
+              if w&0xfc000000!=0x94000000:
+                  return None
+              imm=w&0x03ffffff
+              if imm&0x02000000: imm-=0x04000000
+              return pc+(imm<<2)
+          calls=defaultdict(list)
+          for va,off,size in segs:
+              for i,(w,) in enumerate(struct.iter_unpack('<I',data[off:off+size-size%4])):
+                  pc=va+4*i
+                  t=direct_target(w,pc)
+                  if t is not None: calls[t].append(pc)
+          def window(start,end):
+              out=[]
+              for pc in range(start,end,4):
+                  raw=read(pc,4)
+                  ins=next(md.disasm(raw,pc),None)
+                  row={'va':hx(pc),'word':hx(int.from_bytes(raw,'little'))}
+                  if ins:
+                      row.update(mnemonic=ins.mnemonic,operands=ins.op_str)
+                      t=direct_target(int.from_bytes(raw,'little'),pc)
+                      if t is not None:
+                          assert ins.mnemonic=='bl' and ins.operands[0].type==ARM64_OP_IMM and ins.operands[0].imm==t
+                          row['direct_target']=hx(t)
+                  else: row['undecoded']=True
+                  out.append(row)
+              return out
+          # Parse dynamic tags independently of absent section headers.
+          with p.open('rb') as f:
+              elf=ELFFile(f)
+              allsegs=[(int(s['p_vaddr']),int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_LOAD']
+              dyn=[(int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_DYNAMIC']
+          assert len(dyn)==1,dyn
+          def mapped(va,n):
+              for v,o,l in allsegs:
+                  if v<=va and va+n<=v+l: return data[o+va-v:o+va-v+n]
+              raise ValueError('unmapped '+hx(va))
+          def qword(va): return int.from_bytes(mapped(va,8),'little')
+          tags={}
+          off,n=dyn[0]
+          for t,v in struct.iter_unpack('<QQ',data[off:off+n-n%16]):
+              if t==0: break
+              tags[t]=v
+          print('DYNAMIC RELR TAGS',{hx(k):hx(tags[k]) for k in [35,36,37] if k in tags})
+          assert all(k in tags for k in [35,36,37]),'missing DT_RELR tags'
+          assert (tags[36],tags[35],tags[37])==(0x5ff410,4424,8)
+          relr=set()
+          cursor=0
+          for (w,) in struct.iter_unpack('<Q',mapped(tags[36],tags[35])):
+              if not w&1:
+                  relr.add(w)
+                  cursor=w+8
+              else:
+                  for bit in range(1,64):
+                      if w&(1<<bit): relr.add(cursor+(bit-1)*8)
+                  cursor+=63*8
+          assert len(relr)==27112,len(relr)
+          assert all(0x77ba60+i*8 in relr for i in range(13))
+          print('RELR VERIFIED',len(relr))
+          # Execute the original instruction bodies on synthetic memory only.
+          from unicorn import Uc, UC_ARCH_ARM64, UC_MODE_ARM, UC_HOOK_CODE
+          from unicorn.arm64_const import UC_ARM64_REG_X0,UC_ARM64_REG_X1,UC_ARM64_REG_X2,UC_ARM64_REG_X3,UC_ARM64_REG_SP,UC_ARM64_REG_LR,UC_ARM64_REG_PC
+          u=Uc(UC_ARCH_ARM64,UC_MODE_ARM)
+          u.mem_map(0,0x900000)
+          for v,o,n in allsegs:u.mem_write(v,data[o:o+n])
+          STACK=0x10000000; OBJ=0x11000000; BUF=0x12000000; INPUT=0x13000000; OUTPUT=0x14000000; END=0x15000000
+          for addr,size in [(STACK,0x20000),(OBJ,0x1000),(BUF,0x40000),(INPUT,0x40000),(OUTPUT,0x40000),(END,0x1000)]:u.mem_map(addr,size)
+          hooks={'memcpy':0}
+          def memcpy_hook(uc,address,size,user):
+              dest,src,n=[uc.reg_read(r) for r in (UC_ARM64_REG_X0,UC_ARM64_REG_X1,UC_ARM64_REG_X2)]
+              if n:uc.mem_write(dest,bytes(uc.mem_read(src,n)))
+              hooks['memcpy']+=1
+              uc.reg_write(UC_ARM64_REG_PC,uc.reg_read(UC_ARM64_REG_LR))
+          u.hook_add(UC_HOOK_CODE,memcpy_hook,begin=0x5f65e0,end=0x5f65e0)
+          def step(x):
+              x=(x^(x<<2))&0xffffffff
+              x=(x^(x>>15))&0xffffffff
+              return (x^(x<<13))&0xffffffff
+          seed=0x2d87be5c
+          for _ in range(seed.bit_count()):seed=step(seed)
+          assert seed==0x18af83a1
+          masks=bytearray()
+          x=seed
+          for i in range(0x10000):
+              masks.extend(struct.pack('<I',x));x=step(x)
+          def ref(buf,off=0):return bytes(a^b for a,b in zip(buf,masks[off:off+len(buf)]))
+          def put(addr,value):u.mem_write(addr,struct.pack('<Q',value))
+          def init(cap):
+              u.mem_write(OBJ,b'\0'*0x100)
+              for off,val in [(0,0x77ae20),(8,0x77ad98),(0x18,0x77add8),(0x20,BUF),(0x28,cap),(0x40,seed|(seed<<32))]:put(OBJ+off,val)
+          def call(pc,*args):
+              for r,val in zip((UC_ARM64_REG_X0,UC_ARM64_REG_X1,UC_ARM64_REG_X2,UC_ARM64_REG_X3),list(args)+[0]*4):u.reg_write(r,val)
+              u.reg_write(UC_ARM64_REG_SP,STACK+0x1f000)
+              u.reg_write(UC_ARM64_REG_LR,END)
+              u.emu_start(pc,END,timeout=20000000,count=20000000)
+              assert u.reg_read(UC_ARM64_REG_PC)==END,hex(u.reg_read(UC_ARM64_REG_PC))
+              return u.reg_read(UC_ARM64_REG_X0),u.reg_read(UC_ARM64_REG_X1)
+          # Extract original immutable table and execute both native conversion functions.
+          vals=list(struct.unpack('<1026I',mapped(0x658014,1026*4)))
+          reverse={}
+          for i,v in enumerate(vals):reverse.setdefault(v,i)
+          tests=[]
+          for i,v in enumerate(vals):
+              actual,_=call(0x4fdb18,i)
+              assert actual==v,(i,actual,v)
+              got,_=call(0x4fdad0,v)
+              assert got==reverse[v],(i,v,got,reverse[v])
+              tests.append({'index':i,'value':v,'reverse_index':got})
+          for i in [1026,1210,65535,0xffffffff]:
+              assert call(0x4fdb18,i)[0]==0
+          missing=[v for v in [0xffffffff,0x80000000,0x10000,1210,65535] if v not in reverse]
+          for v in missing:assert call(0x4fdad0,v)[0]==0
+          summary={'entries':len(vals),'distinct_values':len(reverse),'min':min(vals),'max':max(vals),'zero_indices':[i for i,v in enumerate(vals) if v==0],'duplicates':{str(v):[i for i,w in enumerate(vals) if w==v] for v in reverse if vals.count(v)>1},'native_forward_pass':len(tests),'native_reverse_pass':len(tests),'invalid_index_checks':4,'missing_value_checks':len(missing),'sha256':hashlib.sha256(mapped(0x658014,4104)).hexdigest()}
+          print('SPECIES TABLE SUMMARY',json.dumps(summary))
+          print('SPECIES TABLE VALUES',json.dumps(vals))
+          # Inspect further species/form helper entry points and all direct caller references.
+          helpers={}
+          for t in [0x4ffbe4,0x5006a0,0x4fe794,0x1d1950,0x1d2e10,0x1d3c40,0x531008,0x531010]:
+              rows=window(t,t+0x100)
+              helpers[hx(t)]={'instructions':rows,'callers':[hx(c) for c in calls[t]]}
+              print('HELPER',hx(t),'CALLERS',len(calls[t]))
+              for r in rows:print(r['va'],r.get('mnemonic','?'),r.get('operands',''))
+          report={'stage':'LGS102','relr_count':len(relr),'table_address':'0x658014','summary':summary,'entries':tests,'helpers':helpers,'validation':{'native_conversion_verified':True,'record132_mapping_verified':False,'real_save_verified':False,'production_schema_modified':False},'scope':'original ELF static table and original ARM64 conversion functions; no claim of 1210-record mapping equivalence'}
+          Path('lgs102_native_species_conversion_evidence.json').write_text(json.dumps(report,indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lgs102-native-species-conversion-evidence
+          path: lgs102_native_species_conversion_evidence.json
+          if-no-files-found: error
