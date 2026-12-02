@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: bddb588cf58fcf335664174f8ad351462a089414
+  TARGET_SHA: bb9da38496fdca7741a98fbdaebec4bc494a4744
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -258,7 +258,7 @@ jobs:
             $out = Join-Path $audit 'native-upgrade-savepicker-vptr.json'
             python scripts/runtime/native_upgrade_savepicker_vptr.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --checklist (Join-Path $audit 'upgrade-upgrade_checklist.json') --output $out
             if ($LASTEXITCODE -ne 0) { throw 'SavePicker Vptr screen failed' }
-            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==4; assert all(r['raw_slot_window'] and r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'" $out
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==4; assert all(r['raw_slot_window'] and r['approval']=='requires-independent-review' for r in d['rows']); assert all('relocation' in v and 'relocated_function_start' in v for r in d['rows'] for v in r['raw_slot_window']); assert all('containing_function_rva' in v and 'adjacent_store' in v for r in d['rows'] for v in r['adjacent_references']); assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Vptr screen coverage mismatch' }
           }
           Invoke-PrivateStage 'native-upgrade-resume-self-test' { python scripts/runtime/native_upgrade_resume.py }
@@ -366,45 +366,7 @@ jobs:
           if (Test-Path -LiteralPath $partsManifest -PathType Leaf) {
             $parts = (Get-Content -Raw -LiteralPath $partsManifest | ConvertFrom-Json).parts
             foreach ($part in $parts) {
-              if ($part.name -notmatch '^native-upgrade-fuzzy\.part[0-9]{3}
-          foreach ($file in Get-ChildItem -LiteralPath $temp -Filter '*.log' -File) {
-            $lines = @(Get-Content -LiteralPath $file.FullName)
-            $interesting = @($lines | Where-Object { $_ -match 'error|failed|exception|assert|expected|actual|passed|total' } | Select-Object -Last 120)
-            $stages += [ordered]@{stage=$file.BaseName;diagnostics=@($interesting | ForEach-Object { $_.Substring(0,[Math]::Min(1500,$_.Length)) });tail=@($lines | Select-Object -Last 30 | ForEach-Object { $_.Substring(0,[Math]::Min(1500,$_.Length)) })}
-          }
-          $suites = @()
-          foreach ($name in @('core','host')) {
-            $file = Join-Path $temp "$name.trx"
-            if (Test-Path $file) {
-              try {
-                [xml]$trx = Get-Content -Raw -LiteralPath $file
-                $counters = $trx.SelectSingleNode("//*[local-name()='Counters']")
-                if ($counters) {
-                  $suites += [ordered]@{suite=$name;total=$counters.GetAttribute('total');passed=$counters.GetAttribute('passed');failed=$counters.GetAttribute('failed');notExecuted=$counters.GetAttribute('notExecuted')}
-                }
-              } catch {}
-            }
-          }
-          [ordered]@{target=$env:TARGET_SHA;runId=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT;stages=$stages;suites=$suites} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $relative 'ci-result.json') -Encoding utf8NoBOM
-          & git add -- $relative *> (Join-Path $temp 'stage.txt')
-          if ($LASTEXITCODE -ne 0) { throw 'Private evidence staging failed' }
-          $staged = @(git diff --cached --name-only)
-          if (-not $staged.Count -or @($staged | Where-Object { -not $_.StartsWith("$relative/") }).Count) { throw 'Unexpected staged paths' }
-          & gh auth setup-git --hostname github.com *> (Join-Path $temp 'auth.txt')
-          if ($LASTEXITCODE -ne 0) { throw 'Private evidence authentication failed' }
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          & git commit -m 'test: retain private runtime audit evidence [skip ci]' *> (Join-Path $temp 'commit.txt')
-          if ($LASTEXITCODE -ne 0) { throw 'Private evidence commit failed' }
-          $branch = "refs/heads/ci/runtime-definitions-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          & git push 'https://github.com/969981/HOME-Live-Plugin-CHS.git' "HEAD:$branch" *> (Join-Path $temp 'push.txt')
-          if ($LASTEXITCODE -ne 0) { throw 'Private evidence push failed' }
-          'Audit evidence published privately' >> $env:GITHUB_STEP_SUMMARY
-      - name: Remove private temporary reports
-        if: always()
-        shell: pwsh
-        run: Remove-Item (Join-Path $env:RUNNER_TEMP 'home-runtime-definitions') -Recurse -Force -ErrorAction SilentlyContinue
-) { throw 'Unexpected archive part name' }
+              if ($part.name -notmatch '^native-upgrade-fuzzy[.]part[0-9]{3}$') { throw 'Unexpected archive part name' }
               $file = Join-Path $audit $part.name
               if ((Get-Item -LiteralPath $file).Length -gt 80MB -or (Get-Item -LiteralPath $file).Length -ne $part.bytes -or (Get-FileHash -LiteralPath $file).Hash.ToLowerInvariant() -ne $part.sha256) { throw 'Archive part verification failed' }
               Copy-Item -LiteralPath $file -Destination $relative
