@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: b369c8f3bab44140d541ca65e9eafb38e583fd58
+  TARGET_SHA: bbb5e417173f6410ce3da703c2c00efe7b670159
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -125,6 +125,30 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'CFI extraction failed' }
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['manifest']['functions']) > 23; assert len(d['call_graph']) == len(d['manifest']['functions']); assert d['manifest']['cfi_framing']['ending']=='header-indexed'; assert d['approval']=='none'; h=json.load(open(sys.argv[2],encoding='utf-8')); known={(r['rva'],r['end_rva']) for r in h['functions']}; actual={(r['start_rva'],r['end_rva']) for r in d['manifest']['functions']}; assert known <= actual, (len(known),len(known-actual))" $report (Join-Path $audit 'historical-41-fingerprints.json')
           }
+          Invoke-PrivateStage 'native-upgrade-fingerprint-db-self-test' { python scripts/runtime/native_upgrade_fingerprint_db.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-fingerprint-db-build' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $db = Join-Path $audit 'native-upgrade-fingerprints.sqlite'
+            python scripts/runtime/native_upgrade_fingerprint_db.py --elf $elf --manifest (Join-Path $audit 'native-upgrade-callgraph.json') --database $db
+            if ($LASTEXITCODE -ne 0) { throw 'Fingerprint database build failed' }
+          }
+          Invoke-PrivateStage 'native-upgrade-fingerprint-db-readback' {
+            $db = Join-Path $audit 'native-upgrade-fingerprints.sqlite'
+            python scripts/runtime/native_upgrade_fingerprint_db.py --database $db --verify --expected-sha bdb558f795710a89aee1af7ed3b5de359a4ca0b4fef6dcdca62e597b9d45df7a
+            if ($LASTEXITCODE -ne 0) { throw 'Fingerprint database readback failed' }
+            python -c "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); assert d.execute('SELECT count(*) FROM functions').fetchone()[0]==25803; assert d.execute('SELECT count(*) FROM edges').fetchone()[0]>0; assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; d.close()" $db
+            if ($LASTEXITCODE -ne 0) { throw 'Independent database query failed' }
+          }
+          Invoke-PrivateStage 'native-upgrade-fingerprint-db-control' {
+            $db = Join-Path $audit 'native-upgrade-fingerprints.sqlite'
+            $out = Join-Path $audit 'native-upgrade-fingerprint-db-control.json'
+            python scripts/runtime/native_upgrade_fingerprint_db.py --database $db --compare $db --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Indexed control failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['matches'])==25803; assert d['counts'].get('missing',0)==0; assert d['counts'].get('unique-fingerprint-candidate',0)>0; assert all(r['old_rva']==r['target_rva'] for r in d['matches'] if r['status']=='unique-fingerprint-candidate'); assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Indexed control mismatch' }
+            if ((Get-Item -LiteralPath $db).Length -gt 90MB) { throw 'Private database exceeds archive limit' }
+            Compress-Archive -LiteralPath $db -DestinationPath (Join-Path $audit 'native-upgrade-fingerprints.zip') -Force
+          }
           Invoke-PrivateStage 'native-upgrade-store-evidence-control' {
             $report = Join-Path $audit 'native-upgrade-callgraph.json'
             $out = Join-Path $audit 'native-upgrade-store-evidence.json'
@@ -211,7 +235,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json')) {
+            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json','native-upgrade-fingerprint-db-control.json','native-upgrade-fingerprints.zip')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
