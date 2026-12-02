@@ -1,0 +1,152 @@
+name: HOME 4.1.0 LGS92 stream transform and record tail audit
+
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-personal-lgs92-transform.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf
+            derived/4.1.0/PersonalDataCore/lgs72_registry_registration_descriptor_evidence.json
+          sparse-checkout-cone-mode: false
+      - name: Install pinned independent disassembler
+        run: python -m pip install capstone==5.0.6 pyelftools==0.32
+      - name: Verify ELF and collect independent evidence
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, json, struct
+          from pathlib import Path
+          from collections import defaultdict
+          from elftools.elf.elffile import ELFFile
+          from capstone import Cs, CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN
+          from capstone.arm64_const import ARM64_OP_IMM
+          p=Path('57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf')
+          data=p.read_bytes()
+          assert len(data)==8261352, len(data)
+          assert hashlib.sha1(('blob %d\0'%len(data)).encode()+data).hexdigest()=='1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28'
+          baseline=json.loads(Path('derived/4.1.0/PersonalDataCore/lgs72_registry_registration_descriptor_evidence.json').read_text())
+          sites=[int(x,16) for x in baseline['collection']['end_write_sites']]
+          assert len(set(sites))==10
+          hx=lambda x: hex(x)
+          with p.open('rb') as f:
+              elf=ELFFile(f)
+              assert elf['e_machine']=='EM_AARCH64'
+              segs=[(int(s['p_vaddr']),int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_LOAD' and s['p_flags']&1]
+          def read(va,n):
+              for v,o,l in segs:
+                  if v<=va and va+n<=v+l:
+                      return data[o+va-v:o+va-v+n]
+              raise ValueError('not executable file-backed VA '+hx(va))
+          md=Cs(CS_ARCH_ARM64,CS_MODE_LITTLE_ENDIAN)
+          md.detail=True
+          def direct_target(w,pc):
+              if w&0xfc000000!=0x94000000:
+                  return None
+              imm=w&0x03ffffff
+              if imm&0x02000000: imm-=0x04000000
+              return pc+(imm<<2)
+          calls=defaultdict(list)
+          for va,off,size in segs:
+              for i,(w,) in enumerate(struct.iter_unpack('<I',data[off:off+size-size%4])):
+                  pc=va+4*i
+                  t=direct_target(w,pc)
+                  if t is not None: calls[t].append(pc)
+          def window(start,end):
+              out=[]
+              for pc in range(start,end,4):
+                  raw=read(pc,4)
+                  ins=next(md.disasm(raw,pc),None)
+                  row={'va':hx(pc),'word':hx(int.from_bytes(raw,'little'))}
+                  if ins:
+                      row.update(mnemonic=ins.mnemonic,operands=ins.op_str)
+                      t=direct_target(int.from_bytes(raw,'little'),pc)
+                      if t is not None:
+                          assert ins.mnemonic=='bl' and ins.operands[0].type==ARM64_OP_IMM and ins.operands[0].imm==t
+                          row['direct_target']=hx(t)
+                  else: row['undecoded']=True
+                  out.append(row)
+              return out
+          # Parse dynamic tags independently of absent section headers.
+          with p.open('rb') as f:
+              elf=ELFFile(f)
+              allsegs=[(int(s['p_vaddr']),int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_LOAD']
+              dyn=[(int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_DYNAMIC']
+          assert len(dyn)==1,dyn
+          def mapped(va,n):
+              for v,o,l in allsegs:
+                  if v<=va and va+n<=v+l: return data[o+va-v:o+va-v+n]
+              raise ValueError('unmapped '+hx(va))
+          def qword(va): return int.from_bytes(mapped(va,8),'little')
+          tags={}
+          off,n=dyn[0]
+          for t,v in struct.iter_unpack('<QQ',data[off:off+n-n%16]):
+              if t==0: break
+              tags[t]=v
+          print('DYNAMIC RELR TAGS',{hx(k):hx(tags[k]) for k in [35,36,37] if k in tags})
+          assert all(k in tags for k in [35,36,37]),'missing DT_RELR tags'
+          assert (tags[36],tags[35],tags[37])==(0x5ff410,4424,8)
+          relr=set()
+          cursor=0
+          for (w,) in struct.iter_unpack('<Q',mapped(tags[36],tags[35])):
+              if not w&1:
+                  relr.add(w)
+                  cursor=w+8
+              else:
+                  for bit in range(1,64):
+                      if w&(1<<bit): relr.add(cursor+(bit-1)*8)
+                  cursor+=63*8
+          assert len(relr)==27112,len(relr)
+          assert all(0x77ba60+i*8 in relr for i in range(13))
+          print('RELR VERIFIED',len(relr))
+          # Recover the full transform stream methods, including call destinations.
+          ranges=[(0x1c7c90,0x1c7f00),(0x1c7f00,0x1c8170),(0x1c8188,0x1c8220),(0x1c8db8,0x1c8dd0),(0x1c95f0,0x1c96b0)]
+          functions={}
+          follow=set()
+          for start,end in ranges:
+              rows=window(start,end)
+              functions[hx(start)]={'instructions':rows,'direct_callers':[hx(c) for c in calls[start]]}
+              print('FUNCTION',hx(start))
+              for r in rows:
+                  print(r['va'],r.get('mnemonic','?'),r.get('operands',''))
+                  if 'direct_target' in r:follow.add(int(r['direct_target'],16))
+          helpers={}
+          for t in sorted(follow):
+              rows=window(t,t+0x80)
+              helpers[hx(t)]=rows
+              print('TRANSFORM HELPER',hx(t))
+              for r in rows: print(r['va'],r.get('mnemonic','?'),r.get('operands',''))
+          # Search record-tail base construction patterns, not merely byte immediates.
+          tail=[]
+          for lo,hi in [(0x1d0000,0x1d6000),(0x1c7000,0x1c9000)]:
+              rows=window(lo,hi)
+              for j,r in enumerate(rows):
+                  op=r.get('operands','')
+                  if r.get('mnemonic') in ['add','mov','movk','sub','ldr','str','ldp','stp','ldur','stur','ldrh','strh','ldrb','strb'] and any(k in op for k in ['#0xfe8','#0x6fe8','#0x26fe8','#0x27068','#0x7068','#0x82','#0x83','#0x84','#0x4ba']):
+                      tail.append({'site':r['va'],'context':rows[max(0,j-3):j+4]})
+          print('TAIL BASE CANDIDATES',len(tail))
+          for t in tail:
+              print('TAIL BASE',t['site'])
+              for r in t['context']:print(r['va'],r.get('mnemonic','?'),r.get('operands',''))
+          # Independent verification of the two new-item construction paths.
+          checks={0x1c9064:'str',0x1c9060:'stp',0x1c905c:'str',0x1c91c0:'str',0x1c91c4:'stp',0x1c91c8:'str'}
+          for pc,m in checks.items():assert window(pc,pc+4)[0]['mnemonic']==m
+          report={'stage':'LGS92','relr_count':len(relr),'functions':functions,'direct_helper_prefixes':helpers,'tail_base_candidates':tail,'index_constructor_check_sites':[hx(x) for x in checks],'scope':'static transform stream method bodies and candidate tail accesses; no dynamic or disk format claim','validation':{'runtime':False,'production_schema_modified':False}}
+          Path('lgs92_stream_transform_tail_evidence.json').write_text(json.dumps(report,indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lgs92-stream-transform-tail-evidence
+          path: lgs92_stream_transform_tail_evidence.json
+          if-no-files-found: error
