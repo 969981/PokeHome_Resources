@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 83d12a11c408a6fbce3ca28c3b4a582f1d1ebdc3
+  TARGET_SHA: 09154bbdae6e8199cdfe5669c30ac8923b9d84de
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -88,6 +88,14 @@ jobs:
           Invoke-PrivateStage 'native-upgrade-relations-self-test' { python scripts/runtime/native_upgrade_relations.py }
           Invoke-PrivateStage 'native-upgrade-audit-self-test' { python scripts/runtime/native_upgrade_audit.py }
           Invoke-PrivateStage 'native-upgrade-dataflow-self-test' { python scripts/runtime/native_upgrade_dataflow.py }
+          Invoke-PrivateStage 'native-upgrade-cfg-self-test' { python scripts/runtime/native_upgrade_cfg_dataflow.py }
+          Invoke-PrivateStage 'native-upgrade-evidence-gaps-self-test' { python scripts/runtime/native_upgrade_evidence_gaps.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-evidence-gaps-control' {
+            $gaps = Join-Path $audit 'native-upgrade-evidence-gaps.json'
+            python scripts/runtime/native_upgrade_evidence_gaps.py --checklist (Join-Path $audit 'upgrade-upgrade_checklist.json') --output $gaps
+            if ($LASTEXITCODE -ne 0) { throw 'Evidence gap generation failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['total']==395; assert d['with_existing_evidence']==39; assert d['without_existing_evidence']==len(d['review_queue'])==356; assert d['approval']=='none'" $gaps
+          }
           Invoke-PrivateStage 'native-upgrade-assignment-self-test' { python scripts/runtime/native_upgrade_assignment.py }
           Invoke-PrivateStage 'native-upgrade-crosswalk-self-test' { python scripts/runtime/native_upgrade_crosswalk.py --self-test }
           Invoke-PrivateStage 'native-upgrade-relations-real-control' {
@@ -195,7 +203,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json')) {
+            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
