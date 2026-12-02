@@ -1,0 +1,183 @@
+{
+  "stage": "LGS66",
+  "baseline": "44709a81eb1b48d9bca80fe4962c8f26f44b8d5a",
+  "source": {
+    "commit": "ae26e1cdd21ec3b248e082a120c3936b5337bb4d",
+    "path": "57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf",
+    "blob": "1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28",
+    "decoded_size": 8261352
+  },
+  "method": "Pinned base64 ELF reread; PT_LOAD translation, raw AArch64 instruction decoding, section-header-linked relocation and dynamic symbol resolution. Not Capstone or runtime validation.",
+  "copy": {
+    "status": "ELF symbol verified",
+    "entry": "0x5F65E0",
+    "plt_words": [
+      "d0000d90",
+      "f9412e11",
+      "91096210",
+      "d61f0220"
+    ],
+    "got": "0x7A8258",
+    "relocation_section": ".rela.plt",
+    "relocation_type": 1026,
+    "symbol": "memcpy",
+    "read": {
+      "entry": "0x1C81D8",
+      "call": "0x1C81F0",
+      "words": [
+        "f9400409",
+        "aa0103e8",
+        "aa0803e0",
+        "8b030121",
+        "9410b8fc"
+      ],
+      "semantics": "memcpy(destination, bufferBase + offset, length); return 1"
+    },
+    "write": {
+      "entry": "0x1C8200",
+      "call": "0x1C8210",
+      "words": [
+        "f9400408",
+        "8b030100",
+        "9410b8f4"
+      ],
+      "semantics": "memcpy(bufferBase + offset, source, length); return 1"
+    }
+  },
+  "index": {
+    "stride": 32,
+    "fields": [
+      {
+        "offset": 0,
+        "width": 4,
+        "status": "verified comparison key",
+        "read": "0x1D51EC:b940018d",
+        "write": "0x1D5468:b940030b"
+      },
+      {
+        "offset": 8,
+        "width": 8,
+        "status": "64-bit load verified; type and meaning unknown",
+        "read": "0x1D5220:f9400588",
+        "write": "0x1D54A4:f9400709"
+      },
+      {
+        "offset": 24,
+        "width": 8,
+        "status": "64-bit load verified; type and meaning unknown",
+        "read": "0x1D522C:f9400d8a",
+        "write": "0x1D54B0:f9400f0a"
+      }
+    ],
+    "unknown_ranges": [
+      "0x04..0x07",
+      "0x10..0x17"
+    ],
+    "note": "20/32 bytes have observed load widths, only key has confirmed role. No claim of persisted layout."
+  },
+  "descriptor": {
+    "address": "0x633910",
+    "words": [
+      "2d87be5c",
+      "00000000",
+      "0000bc00",
+      "00000000"
+    ],
+    "key": "0x2D87BE5C",
+    "literal_scan_file_offset": "0x6335E8",
+    "literal_matches": 1,
+    "scope": "byte-aligned sliding 4-byte scan over decoded file, loop excludes final possible start offset",
+    "name_status": "unresolved; no hash algorithm or source name proven",
+    "note": "Following bytes are not assumed to be descriptor members."
+  },
+  "manager": {
+    "member": "0x58",
+    "virtual_sites": [
+      [
+        "0x1D51C8",
+        "0x28"
+      ],
+      [
+        "0x1D543C",
+        "0x60"
+      ],
+      [
+        "0x1D4E6C",
+        "0x50"
+      ],
+      [
+        "0x1D5848",
+        "0x38"
+      ],
+      [
+        "0x1D560C",
+        "0x58"
+      ]
+    ],
+    "evidence_examples": [
+      "0x1D51B4:f9402e80",
+      "0x1D51BC:f9400008",
+      "0x1D51C4:f9401508",
+      "0x1D51C8:d63f0100",
+      "0x1D542C:f9402e80",
+      "0x1D5434:f9400008",
+      "0x1D5438:f9403108",
+      "0x1D543C:d63f0100"
+    ],
+    "scalar_store_scan": {
+      "count": 750,
+      "scope": "aligned executable PT_LOAD unsigned immediate STR Xt,[Xn,#0x58] only; excludes STP, aliases, computed addresses",
+      "candidate_sites": [
+        {
+          "pc": "0x1D0128",
+          "word": "f9002e61",
+          "role": "copy from +0x50 candidate; object identity unresolved"
+        },
+        {
+          "pc": "0x1D04DC",
+          "word": "f9002e68",
+          "role": "assignment candidate; object identity unresolved"
+        },
+        {
+          "pc": "0x1CB04C",
+          "word": "f9002e68",
+          "role": "replacement after virtual cleanup; object identity unresolved"
+        },
+        {
+          "pc": "0x1D9F0C",
+          "word": "f9002e60",
+          "role": "stores virtual factory return; object identity unresolved"
+        },
+        {
+          "pc": "0x1D4F8C",
+          "word": "f9002e7f",
+          "role": "clear after virtual cleanup; not initialization proof"
+        }
+      ]
+    },
+    "status": "concrete backend constructor and vtable unresolved"
+  },
+  "filesystem": {
+    "imports": [
+      "nn::fs::ReadFile",
+      "nn::fs::WriteFile",
+      "nn::fs::FlushFile",
+      "nn::fs::CloseFile",
+      "nn::fs::OpenFile",
+      "nn::fs::MountSaveData"
+    ],
+    "nearby_direct_call": {
+      "pc": "0x1D88CC",
+      "plt": "0x5F6960",
+      "symbol": "_ZN2nn2fs18IsSaveDataExistingENS_13ApplicationIdERKNS_7account3UidE",
+      "scope": "direct BL scan in 0x1C0000..0x1DFFFF; not linked to backend object"
+    },
+    "status": "filesystem imports exist, no concrete backend dispatch or persistent destination established"
+  },
+  "limitations": [
+    "No independent Capstone disassembly or device validation.",
+    "No recovered actual persistent serialization format or name.",
+    "No proof of tail bytes, species mapping, Provider identity, PLA or ZA semantics.",
+    "No production schema changes."
+  ]
+}
