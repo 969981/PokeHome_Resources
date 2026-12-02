@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: true
 env:
-  TARGET_SHA: 18879f664492d290eec00d90c87d117f1e86c8ea
+  TARGET_SHA: 448aa0cf11c865093f43c1ca0371db70bc3beabc
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -111,6 +111,7 @@ jobs:
           Invoke-PrivateStage 'upgrade-assistant-self-test' { python scripts/runtime/upgrade_evidence_assistant.py --self-test }
           Invoke-PrivateStage 'runtime-address-audit' { python scripts/runtime/audit_runtime_definitions.py --check --output $audit }
           Invoke-PrivateStage 'upgrade-evidence-inventory' { python scripts/runtime/build_upgrade_inventory.py --check --output $audit --baseline $baseline }
+          Invoke-PrivateStage 'historical-real-elf-baseline' { python scripts/runtime/historical_fingerprint_benchmark.py --output $audit }
           Invoke-PrivateStage 'native-upgrade-cfi-callgraph' {
             $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
             if ((Get-FileHash -LiteralPath $elf -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'bdb558f795710a89aee1af7ed3b5de359a4ca0b4fef6dcdca62e597b9d45df7a') { throw 'Pinned ELF mismatch' }
@@ -145,7 +146,7 @@ jobs:
             $out = Join-Path $audit 'native-upgrade-vptr-indirect.json'
             python scripts/runtime/native_upgrade_vptr_indirect.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --checklist (Join-Path $audit 'upgrade-upgrade_checklist.json') --output $out
             if ($LASTEXITCODE -ne 0) { throw 'Indirect Vptr screening failed' }
-            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==5; assert len(d['box_landmark_window'])==12; box=next(r for r in d['rows'] if r['symbol']=='HomeRuntime.Scene.BoxVptrRva'); assert any(p['data_cell_rva']==0x7a0528 and p['target_vptr']==0x76d3a8 and p['member_offset']==0 for p in box['publications']); assert all(r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'" $out
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==5; assert len(d['box_landmark_window'])==12; assert any(x['rva']==0x749ac and x['adrp']==[8,0x7a0000] for x in d['box_landmark_window']); box=next(r for r in d['rows'] if r['symbol']=='HomeRuntime.Scene.BoxVptrRva'); assert any(p['data_cell_rva']==0x7a0528 and p['target_vptr']==0x76d3a8 and p['member_offset']==0 for p in box['publications']); assert all(r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Indirect Vptr positive control mismatch' }
           }
           Invoke-PrivateStage 'native-upgrade-vptr-boundaries-control' {
