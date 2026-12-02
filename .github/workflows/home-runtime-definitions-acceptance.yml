@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: c4646370e57b18ef338f9d59fce0c7153a0e1f6e
+  TARGET_SHA: da0c043c3f28477616199a9cc9eaa57d74f4974b
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -227,6 +227,14 @@ jobs:
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); c=d['layout_candidate']; assert c and (c['box_stride'],c['slot_stride'],c['terminal_offset'],c['slots_per_box'])==(0x5fa0,0x330,0x58,30); assert all(x['landmarks'] for x in d['functions']); assert len(d['pointer_chains'])==4; assert {tuple(x['pointerall_candidate']) for x in d['pointer_chains']}=={(0x9e8070,v,0x58) for v in (0x50,0x58,0x60,0x68)}; assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Slot layout baseline contract mismatch' }
           }
+          Invoke-PrivateStage 'native-upgrade-store-definition-self-test' { python scripts/runtime/native_upgrade_store_definition_report.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-store-definition-control' {
+            $out = Join-Path $audit 'native-upgrade-store-definitions.json'
+            python scripts/runtime/native_upgrade_store_definition_report.py --checklist (Join-Path $audit 'upgrade-upgrade_checklist.json') --roles (Join-Path $audit 'native-upgrade-store-evidence.json') --paths (Join-Path $audit 'native-upgrade-global-paths.json') --layout (Join-Path $audit 'native-upgrade-slot-layout.json') --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Store definition reconciliation failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['definitions'])==23; assert d['counts']=={'candidate-value-match':21,'existing-evidence-only':2}; assert d['evidence_kinds']['derived-definition-consistency']==8; assert all(r['approval']=='requires-independent-review' for r in d['definitions']); assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Store definition coverage mismatch' }
+          }
           Invoke-PrivateStage 'native-upgrade-resume-self-test' { python scripts/runtime/native_upgrade_resume.py }
           Invoke-PrivateStage 'native-upgrade-resume-control' {
             $exact = Join-Path $audit 'native-upgrade-fingerprints.sqlite'
@@ -323,7 +331,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json','native-upgrade-fingerprint-db-control.json','native-upgrade-fingerprints.zip','native-upgrade-fuzzy-control.json','native-upgrade-fuzzy.zip','native-upgrade-pipeline-control.json','native-upgrade-resume-first.json','native-upgrade-resume-second.json','native-upgrade-review.md','native-upgrade-getter-control.json','native-upgrade-global-paths.json','native-upgrade-slot-layout.json')) {
+            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json','native-upgrade-fingerprint-db-control.json','native-upgrade-fingerprints.zip','native-upgrade-fuzzy-control.json','native-upgrade-fuzzy.zip','native-upgrade-pipeline-control.json','native-upgrade-resume-first.json','native-upgrade-resume-second.json','native-upgrade-review.md','native-upgrade-getter-control.json','native-upgrade-global-paths.json','native-upgrade-slot-layout.json','native-upgrade-store-definitions.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
