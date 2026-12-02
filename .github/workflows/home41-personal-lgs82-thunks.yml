@@ -1,0 +1,164 @@
+name: HOME 4.1.0 LGS82 descriptor thunk and key provenance
+
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-personal-lgs82-thunks.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf
+            derived/4.1.0/PersonalDataCore/lgs72_registry_registration_descriptor_evidence.json
+          sparse-checkout-cone-mode: false
+      - name: Install pinned independent disassembler
+        run: python -m pip install capstone==5.0.6 pyelftools==0.32
+      - name: Verify ELF and collect independent evidence
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, json, struct
+          from pathlib import Path
+          from collections import defaultdict
+          from elftools.elf.elffile import ELFFile
+          from capstone import Cs, CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN
+          from capstone.arm64_const import ARM64_OP_IMM
+          p=Path('57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf')
+          data=p.read_bytes()
+          assert len(data)==8261352, len(data)
+          assert hashlib.sha1(('blob %d\0'%len(data)).encode()+data).hexdigest()=='1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28'
+          baseline=json.loads(Path('derived/4.1.0/PersonalDataCore/lgs72_registry_registration_descriptor_evidence.json').read_text())
+          sites=[int(x,16) for x in baseline['collection']['end_write_sites']]
+          assert len(set(sites))==10
+          hx=lambda x: hex(x)
+          with p.open('rb') as f:
+              elf=ELFFile(f)
+              assert elf['e_machine']=='EM_AARCH64'
+              segs=[(int(s['p_vaddr']),int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_LOAD' and s['p_flags']&1]
+          def read(va,n):
+              for v,o,l in segs:
+                  if v<=va and va+n<=v+l:
+                      return data[o+va-v:o+va-v+n]
+              raise ValueError('not executable file-backed VA '+hx(va))
+          md=Cs(CS_ARCH_ARM64,CS_MODE_LITTLE_ENDIAN)
+          md.detail=True
+          def direct_target(w,pc):
+              if w&0xfc000000!=0x94000000:
+                  return None
+              imm=w&0x03ffffff
+              if imm&0x02000000: imm-=0x04000000
+              return pc+(imm<<2)
+          calls=defaultdict(list)
+          for va,off,size in segs:
+              for i,(w,) in enumerate(struct.iter_unpack('<I',data[off:off+size-size%4])):
+                  pc=va+4*i
+                  t=direct_target(w,pc)
+                  if t is not None: calls[t].append(pc)
+          def window(start,end):
+              out=[]
+              for pc in range(start,end,4):
+                  raw=read(pc,4)
+                  ins=next(md.disasm(raw,pc),None)
+                  row={'va':hx(pc),'word':hx(int.from_bytes(raw,'little'))}
+                  if ins:
+                      row.update(mnemonic=ins.mnemonic,operands=ins.op_str)
+                      t=direct_target(int.from_bytes(raw,'little'),pc)
+                      if t is not None:
+                          assert ins.mnemonic=='bl' and ins.operands[0].type==ARM64_OP_IMM and ins.operands[0].imm==t
+                          row['direct_target']=hx(t)
+                  else: row['undecoded']=True
+                  out.append(row)
+              return out
+          # Parse dynamic tags independently of absent section headers.
+          with p.open('rb') as f:
+              elf=ELFFile(f)
+              allsegs=[(int(s['p_vaddr']),int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_LOAD']
+              dyn=[(int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_DYNAMIC']
+          assert len(dyn)==1,dyn
+          def mapped(va,n):
+              for v,o,l in allsegs:
+                  if v<=va and va+n<=v+l: return data[o+va-v:o+va-v+n]
+              raise ValueError('unmapped '+hx(va))
+          def qword(va): return int.from_bytes(mapped(va,8),'little')
+          tags={}
+          off,n=dyn[0]
+          for t,v in struct.iter_unpack('<QQ',data[off:off+n-n%16]):
+              if t==0: break
+              tags[t]=v
+          print('DYNAMIC RELR TAGS',{hx(k):hx(tags[k]) for k in [35,36,37] if k in tags})
+          assert all(k in tags for k in [35,36,37]),'missing DT_RELR tags'
+          assert (tags[36],tags[35],tags[37])==(0x5ff410,4424,8)
+          relr=set()
+          cursor=0
+          for (w,) in struct.iter_unpack('<Q',mapped(tags[36],tags[35])):
+              if not w&1:
+                  relr.add(w)
+                  cursor=w+8
+              else:
+                  for bit in range(1,64):
+                      if w&(1<<bit): relr.add(cursor+(bit-1)*8)
+                  cursor+=63*8
+          assert len(relr)==27112,len(relr)
+          assert all(0x77ba60+i*8 in relr for i in range(13))
+          print('RELR VERIFIED',len(relr))
+          # Follow the exact third-interface slot and bounded direct tail thunks.
+          tables=[0x77ba38,0x77b5f0,0x77bb60,0x77ad40,0x77bcc0,0x77bda8,0x77b728,0x77c140,0x77c228,0x77c310]
+          def branch_target(w,pc):
+              if w&0xfc000000!=0x14000000: return None
+              imm=w&0x03ffffff
+              if imm&0x02000000: imm-=0x04000000
+              return pc+(imm<<2)
+          paths=[]
+          for i,va in enumerate(tables,1):
+              assert va in relr
+              t=qword(va)
+              visited=set()
+              chain=[]
+              for depth in range(5):
+                  if t in visited: break
+                  visited.add(t)
+                  rows=window(t,t+0x80)
+                  chain.append({'entry':hx(t),'instructions':rows})
+                  print('DESCRIPTOR PATH',i,'DEPTH',depth,'ENTRY',hx(t))
+                  for r in rows: print(r['va'],r.get('mnemonic','?'),r.get('operands',''))
+                  # Only follow straight-line prefix unconditional B before any call or conditional.
+                  nxt=None
+                  for r in rows[:4]:
+                      if r.get('mnemonic')=='b':
+                          nxt=branch_target(int(r['word'],16),int(r['va'],16))
+                          break
+                      if r.get('mnemonic') not in ['sub','add','mov','nop']: break
+                  if nxt is None: break
+                  t=nxt
+              paths.append({'path':i,'vptr':hx(va),'entry':hx(qword(va)),'chain':chain})
+          helpers={}
+          for start,end in [(0x10090,0x101fc),(0x1f9abc,0x1f9d94),(0x1f9d94,0x1fa000),(0x1f8f00,0x1f93bc),(0x1d29c4,0x1d2a48),(0x1f95a0,0x1f9774)]:
+              rows=window(start,end)
+              helpers[hx(start)]=rows
+              print('HELPER',hx(start))
+              for r in rows: print(r['va'],r.get('mnemonic','?'),r.get('operands',''))
+          # Raw key object provenance from the ten known additional-registration sites.
+          sites=[0x1d969c,0x1d9a18,0x1d9e08,0x1da310,0x1da6f4,0x1daae4,0x1daed4,0x1db2c4,0x1db6b4,0x1dbaa4]
+          key_got=0x7a2688
+          key_ptr=qword(key_got)
+          key_words=[qword(key_ptr+8*i) for i in range(3)]
+          print('KEY OBJECT',hx(key_got),hx(key_ptr),[hx(x) for x in key_words],'got_relr',key_got in relr)
+          contexts={hx(c):window(c-0x28,c+4) for c in sites}
+          report={'stage':'LGS82','relr_count':len(relr),'paths':paths,'helpers':helpers,'key_object':{'got':hx(key_got),'raw_pointer':hx(key_ptr),'raw_words':[hx(x) for x in key_words],'got_relr':key_got in relr},'registration_contexts':contexts,'scope':'bounded static scan; descriptor return identity requires separate interpretation','validation':{'runtime':False,'production_schema_modified':False}}
+          Path('lgs82_descriptor_thunk_producer_evidence.json').write_text(json.dumps(report,indent=2)+'\n')
+          print('AUDIT SUMMARY',len(paths),'descriptor entries')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lgs82-descriptor-thunk-producer-evidence
+          path: lgs82_descriptor_thunk_producer_evidence.json
+          if-no-files-found: error
