@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: true
 env:
-  TARGET_SHA: 496f2511dba4c31cfa48fefb99b4d993606a6cca
+  TARGET_SHA: 834bc7d8bed697a5fbeaf41ea7812a9bc0a1be83
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -203,6 +203,16 @@ jobs:
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['historical_sample_count']==23; n=d['mutated_functions']; assert 0<n<=23 and len(d['excluded'])+n==23 and len(d['rows'])==len(d['edits'])==n; assert d['decoy_pool_functions']>=23; assert d['baseline_elf_sha256']!=d['mutated_elf_sha256']; assert all(d[k]['missing_truth']+d[k]['retained_truth']==n for k in ('production','experimental')); assert all(r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Mutation benchmark accounting mismatch' }
           }
+          Invoke-PrivateStage 'native-upgrade-secondary-migration-self-test' { python scripts/runtime/native_upgrade_secondary_migration.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-secondary-migration-control' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $db = Join-Path $audit 'native-upgrade-fingerprints.sqlite'
+            $out = Join-Path $audit 'native-upgrade-secondary-migration.json'
+            python scripts/runtime/native_upgrade_secondary_migration.py --elf $elf --old-db $db --new-db $db --boundaries (Join-Path $audit 'native-upgrade-vptr-boundaries.json') --migration (Join-Path $audit 'native-upgrade-vptr-migration.json') --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Secondary structural migration failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['approval']=='none'; assert any(c['vptr']==0x773f90 and c['adjustment']==0x50 and len(c['matched_thunks'])==2 for c in d['candidates']); assert all(c['approval']=='requires-independent-review' for c in d['candidates']); assert d['status']!='unique-structural-candidate' or d['candidates'][0]['vptr']==0x773f90" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Secondary structural migration positive control mismatch' }
+          }
           if ($script:failed) { exit 1 }
       - name: Preserve audit and bounded diagnostics privately
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
@@ -224,7 +234,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json')) {
+            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
