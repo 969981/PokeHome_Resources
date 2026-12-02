@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: true
 env:
-  TARGET_SHA: a61554b0e1aa86ef33239cc2f98cca39fcdedbf2
+  TARGET_SHA: ba6123ac718416786bd4705d8c7a40bf7f61590a
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -267,7 +267,7 @@ jobs:
             $out = Join-Path $audit 'native-upgrade-store-transfer.json'
             python scripts/runtime/native_upgrade_store_transfer.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --evidence (Join-Path $audit 'native-upgrade-store-evidence.json') --paths (Join-Path $audit 'native-upgrade-store-call-paths.json') --output $out
             if ($LASTEXITCODE -ne 0) { throw 'Store transfer analysis failed' }
-            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['role_count']==4; assert d['materializer_capture_rva']==0x200464; assert d['roles_with_local_transfer']>=2; w=[x for r in d['rows'] for x in r['windows']]; assert any(x['getter_call_rva']==0x24ce74 and x['layout_call_rva']==0x24ce8c for x in w); assert any(x['getter_call_rva']==0x24d734 and x['layout_call_rva']==0x24d74c for x in w); assert all(x['argument_register']==0 and x['approval']=='requires-independent-review' for x in w); assert d['approval']=='none'" $out
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['role_count']==4; assert d['materializer_capture_rva']==0x200464; assert d['roles_with_local_transfer']>=2; w=[x for r in d['rows'] for x in r['windows']]; assert any(x['getter_call_rva']==0x24ce74 and x['layout_call_rva']==0x24ce8c for x in w); assert any(x['getter_call_rva']==0x24d734 and x['layout_call_rva']==0x24d74c for x in w); assert all(x['argument_register']==0 and x['stack_base'] in ('SP','X29') and x['interior_direct_branch_targets']==0 and x['approval']=='requires-independent-review' for x in w); assert all('unresolved_call_neighborhoods' in r for r in d['rows']); assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Store transfer positive control mismatch' }
           }
           if ($script:failed) { exit 1 }
