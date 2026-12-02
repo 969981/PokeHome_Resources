@@ -526,6 +526,39 @@ def initializer_evidence(raw, constructors, callers, refs, owner):
             "limitations":["Common X0 argument is not yet a confirmed registry pointer.",
                 "Store inventory is syntactic; receiver provenance and registration semantics remain unproven."]}
 
+def allocation_registration_evidence(constructors, initializer, known):
+    """Expose normal-path argument/return and object publication evidence.
+    All windows are exact original instructions; labels describe syntax only.
+    """
+    rows=[]
+    for c in constructors["functions"]:
+        code=c["decoded"]
+        calls=[]
+        for idx,i in enumerate(code):
+            if i["mnemonic"] not in ("blr","br"):
+                continue
+            calls.append({"pc":i["pc"],"before":code[max(0,idx-9):idx],
+                "after":code[idx+1:idx+7]})
+        # Return instructions delimit the normal-path prefix, not a full CFG.
+        ret=next((i["pc"] for i in code if i["mnemonic"]=="ret"),None)
+        normal=[i for i in code if ret is None or i["pc"]<=ret]
+        stores=[i for i in normal if i["mnemonic"] in ("str","stur","stp","strb","strh")
+                and re.search(r"\[x(?:19|20|21)(?:,|\])",i["operands"])]
+        rows.append({"mode":c["modes"][0],"fde":c["fde"],"first_ret":ret,
+            "indirect_call_windows":calls,"normal_prefix_stores":stores,
+            "normal_prefix":normal})
+    # Retain known wrapper body prefixes and caller contexts as independent receiver evidence.
+    wrappers=[]
+    for name,entry in known.items():
+        if name=="learn_consumer":
+            continue
+        wrappers.append({"name":name,"target":entry["target"],"caller_count":len(entry["direct_callers"]),
+            "call_windows":entry["call_windows"]})
+    return {"constructors":rows,"upstream":initializer["incoming"],"known_wrapper_callers":wrappers,
+        "limitations":["First RET is a syntactic boundary, not proof of all normal paths.",
+            "Call windows expose argument and return producers; allocator and registry identities are not inferred.",
+            "No execution or schema changes."]}
+
 def run(path):
     raw=path.read_bytes()
     if hashlib.sha256(raw).hexdigest()!=SHA:
@@ -584,6 +617,7 @@ def run(path):
     constructors=constructor_evidence(raw,dynamic,refs,owner)
     caller_evidence=constructor_caller_evidence(raw,constructors,refs,owner,providers)
     initializer=initializer_evidence(raw,constructors,caller_evidence,refs,owner)
+    allocation=allocation_registration_evidence(constructors,initializer,known)
     return {"elf_sha256":SHA,"fde_count":len(bounds),"providers":providers,
             "slot_dispatch_scan":slot_dispatch,
             "provider_identity_evidence":identity,
@@ -592,6 +626,7 @@ def run(path):
             "constructor_evidence":constructors,
             "constructor_caller_evidence":caller_evidence,
             "initializer_evidence":initializer,
+            "allocation_registration_evidence":allocation,
             "known_wrappers":known,"field19_wrapper_candidates":candidates,
             "limitations":["Direct B/BL references only; indirect callers are not exhaustive.",
              "FDE ranges describe unwind coverage, not authoritative function names.",
@@ -608,6 +643,8 @@ def main():
     a.out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({"elf_sha256":SHA,"fde_count":report["fde_count"],
       "provider_count":len(report["providers"]),
+      "allocation_summary":[{"mode":x["mode"],"first_ret":x["first_ret"],"indirect_calls":len(x["indirect_call_windows"]),
+        "normal_prefix_stores":x["normal_prefix_stores"],"normal_prefix":x["normal_prefix"] if x["mode"] in (3,7) else []} for x in report["allocation_registration_evidence"]["constructors"]],
       "initializer_summary":{"fde":report["initializer_evidence"]["initializer_fde"],"order":report["initializer_evidence"]["initialization_order"],
         "incoming":[{"pc":x["pc"],"kind":x["kind"],"fde":x["fde"],"complete_decode":x["complete_decode"],"window":x["window"],"incoming_count":len(x["incoming"])} for x in report["initializer_evidence"]["incoming"]],
         "constructor_shapes":[{"mode":x["mode"],"direct_edges":x["direct_edges"],"indirect_edges":x["indirect_edges"],"prologue":x["prologue"],"epilogue":x["epilogue"]} for x in report["initializer_evidence"]["constructor_shapes"]]},
