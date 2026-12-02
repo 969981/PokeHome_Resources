@@ -1,0 +1,179 @@
+name: HOME 4.1.0 LGS80 descriptor and hash producer audit
+
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-personal-lgs80-descriptor.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf
+            derived/4.1.0/PersonalDataCore/lgs72_registry_registration_descriptor_evidence.json
+          sparse-checkout-cone-mode: false
+      - name: Install pinned independent disassembler
+        run: python -m pip install capstone==5.0.6 pyelftools==0.32
+      - name: Verify ELF and collect independent evidence
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, json, struct
+          from pathlib import Path
+          from collections import defaultdict
+          from elftools.elf.elffile import ELFFile
+          from capstone import Cs, CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN
+          from capstone.arm64_const import ARM64_OP_IMM
+          p=Path('57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf')
+          data=p.read_bytes()
+          assert len(data)==8261352, len(data)
+          assert hashlib.sha1(('blob %d\0'%len(data)).encode()+data).hexdigest()=='1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28'
+          baseline=json.loads(Path('derived/4.1.0/PersonalDataCore/lgs72_registry_registration_descriptor_evidence.json').read_text())
+          sites=[int(x,16) for x in baseline['collection']['end_write_sites']]
+          assert len(set(sites))==10
+          hx=lambda x: hex(x)
+          with p.open('rb') as f:
+              elf=ELFFile(f)
+              assert elf['e_machine']=='EM_AARCH64'
+              segs=[(int(s['p_vaddr']),int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_LOAD' and s['p_flags']&1]
+          def read(va,n):
+              for v,o,l in segs:
+                  if v<=va and va+n<=v+l:
+                      return data[o+va-v:o+va-v+n]
+              raise ValueError('not executable file-backed VA '+hx(va))
+          md=Cs(CS_ARCH_ARM64,CS_MODE_LITTLE_ENDIAN)
+          md.detail=True
+          def direct_target(w,pc):
+              if w&0xfc000000!=0x94000000:
+                  return None
+              imm=w&0x03ffffff
+              if imm&0x02000000: imm-=0x04000000
+              return pc+(imm<<2)
+          calls=defaultdict(list)
+          for va,off,size in segs:
+              for i,(w,) in enumerate(struct.iter_unpack('<I',data[off:off+size-size%4])):
+                  pc=va+4*i
+                  t=direct_target(w,pc)
+                  if t is not None: calls[t].append(pc)
+          def window(start,end):
+              out=[]
+              for pc in range(start,end,4):
+                  raw=read(pc,4)
+                  ins=next(md.disasm(raw,pc),None)
+                  row={'va':hx(pc),'word':hx(int.from_bytes(raw,'little'))}
+                  if ins:
+                      row.update(mnemonic=ins.mnemonic,operands=ins.op_str)
+                      t=direct_target(int.from_bytes(raw,'little'),pc)
+                      if t is not None:
+                          assert ins.mnemonic=='bl' and ins.operands[0].type==ARM64_OP_IMM and ins.operands[0].imm==t
+                          row['direct_target']=hx(t)
+                  else: row['undecoded']=True
+                  out.append(row)
+              return out
+          # Parse dynamic tags independently of absent section headers.
+          with p.open('rb') as f:
+              elf=ELFFile(f)
+              allsegs=[(int(s['p_vaddr']),int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_LOAD']
+              dyn=[(int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_DYNAMIC']
+          assert len(dyn)==1,dyn
+          def mapped(va,n):
+              for v,o,l in allsegs:
+                  if v<=va and va+n<=v+l: return data[o+va-v:o+va-v+n]
+              raise ValueError('unmapped '+hx(va))
+          def qword(va): return int.from_bytes(mapped(va,8),'little')
+          tags={}
+          off,n=dyn[0]
+          for t,v in struct.iter_unpack('<QQ',data[off:off+n-n%16]):
+              if t==0: break
+              tags[t]=v
+          print('DYNAMIC RELR TAGS',{hx(k):hx(tags[k]) for k in [35,36,37] if k in tags})
+          assert all(k in tags for k in [35,36,37]),'missing DT_RELR tags'
+          assert (tags[36],tags[35],tags[37])==(0x5ff410,4424,8)
+          relr=set()
+          cursor=0
+          for (w,) in struct.iter_unpack('<Q',mapped(tags[36],tags[35])):
+              if not w&1:
+                  relr.add(w)
+                  cursor=w+8
+              else:
+                  for bit in range(1,64):
+                      if w&(1<<bit): relr.add(cursor+(bit-1)*8)
+                  cursor+=63*8
+          assert len(relr)==27112,len(relr)
+          assert all(0x77ba60+i*8 in relr for i in range(13))
+          print('RELR VERIFIED',len(relr))
+          # Audit the actual comparator receiver and virtual displacement,
+          # then inspect the corresponding slots across all ten tables.
+          from collections import defaultdict
+          sources=[0x77b978,0x77b530,0x77ba60,0x77ac80,0x77bc00,0x77bce8,0x77b668,0x77c080,0x77c168,0x77c250]
+          comparators=[0x1d09a0,0x1d0f34,0x1d1d94]
+          windows={}
+          for va in comparators:
+              rows=window(va-0x20,va+0x30)
+              windows[hx(va)]=rows
+              print('COMPARATOR',hx(va))
+              for r in rows: print(r['va'],r.get('mnemonic','?'),r.get('operands',''))
+          # Trace class-specific candidates without presuming which is the descriptor method.
+          unique={}
+          matrix=[]
+          for i,va in enumerate(sources,1):
+              slots=[]
+              for k in [0,2,4,5,6,7,8,9,10,11,12,13]:
+                  loc=va+8*k
+                  assert loc in relr,(i,k)
+                  t=qword(loc)
+                  slots.append({'slot':k,'target':hx(t)})
+                  if t not in unique:
+                      unique[t]=window(t,t+0x50)
+              matrix.append({'path':i,'primary_vptr':hx(va),'slots':slots})
+          for t,rows in unique.items():
+              print('METHOD',hx(t))
+              for r in rows: print(r['va'],r.get('mnemonic','?'),r.get('operands',''))
+          # Hash key source and owner construction, plus call context to lookup.
+          key_targets=[0x4e927c,0x1f95a0,0x1f2760,0x1d29c4,0x10090]
+          contexts={}
+          for t in key_targets:
+              cs=calls[t]
+              print('CALLERS',hx(t),len(cs),[hx(c) for c in cs[:80]])
+              selected=[c for c in cs if 0x1c0000<=c<0x200000][:40]
+              contexts[hx(t)]={'all_callers':[hx(c) for c in cs],'selected_contexts':{hx(c):window(c-0x18,c+0x10) for c in selected}}
+          # Search exact immediate member stores/loads with Capstone after a raw
+          # unsigned-immediate mask; report candidates, not owner identity.
+          member_hits=defaultdict(list)
+          for va,off,size in segs:
+              for i,(w,) in enumerate(struct.iter_unpack('<I',data[off:off+size-size%4])):
+                  pc=va+4*i
+                  if not 0x1c0000<=pc<0x200000: continue
+                  opcode=w&0xffc00000
+                  if opcode not in [0xf9000000,0xf9400000]: continue
+                  imm=((w>>10)&0xfff)*8
+                  if imm not in [0x58,0x110,0x118]: continue
+                  if opcode==0xf9000000 or imm in [0x110,0x118]:
+                      row=window(pc,pc+4)[0]
+                      member_hits[hx(imm)].append(row)
+          for k,rows in member_hits.items():
+              print('MEMBER ACCESS',k,len(rows))
+              for r in rows: print(r['va'],r.get('mnemonic','?'),r.get('operands',''))
+          owners={}
+          for start,end in [(0x1f8f00,0x1f93bc),(0x4e927c,0x4e937c),(0x10090,0x10190),(0x1f2760,0x1f2814)]:
+              rows=window(start,end)
+              owners[hx(start)]=rows
+              print('OWNER OR HELPER',hx(start))
+              for r in rows: print(r['va'],r.get('mnemonic','?'),r.get('operands',''))
+          report={'stage':'LGS80','source_git_blob':'1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28','source_sha256':hashlib.sha256(data).hexdigest(),'relr_count':len(relr),'comparators':windows,'primary_slot_matrix':matrix,'method_prefixes':{hx(t):r for t,r in unique.items()},'call_contexts':contexts,'candidate_member_accesses':dict(member_hits),'owner_helper_windows':owners,'scope':'bounded static instructions and candidate member accesses, not closed receiver provenance','validation':{'runtime':False,'production_schema_modified':False}}
+          Path('lgs80_descriptor_hash_producer_evidence.json').write_text(json.dumps(report,indent=2)+'\n')
+          print('AUDIT SUMMARY',len(matrix),'groups',len(unique),'unique method prefixes')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lgs80-descriptor-hash-producer-evidence
+          path: lgs80_descriptor_hash_producer_evidence.json
+          if-no-files-found: error
