@@ -1,0 +1,152 @@
+name: HOME 4.1.0 LGS84 descriptor identity and association tables
+
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-personal-lgs84-identity.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf
+            derived/4.1.0/PersonalDataCore/lgs72_registry_registration_descriptor_evidence.json
+          sparse-checkout-cone-mode: false
+      - name: Install pinned independent disassembler
+        run: python -m pip install capstone==5.0.6 pyelftools==0.32
+      - name: Verify ELF and collect independent evidence
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, json, struct
+          from pathlib import Path
+          from collections import defaultdict
+          from elftools.elf.elffile import ELFFile
+          from capstone import Cs, CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN
+          from capstone.arm64_const import ARM64_OP_IMM
+          p=Path('57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf')
+          data=p.read_bytes()
+          assert len(data)==8261352, len(data)
+          assert hashlib.sha1(('blob %d\0'%len(data)).encode()+data).hexdigest()=='1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28'
+          baseline=json.loads(Path('derived/4.1.0/PersonalDataCore/lgs72_registry_registration_descriptor_evidence.json').read_text())
+          sites=[int(x,16) for x in baseline['collection']['end_write_sites']]
+          assert len(set(sites))==10
+          hx=lambda x: hex(x)
+          with p.open('rb') as f:
+              elf=ELFFile(f)
+              assert elf['e_machine']=='EM_AARCH64'
+              segs=[(int(s['p_vaddr']),int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_LOAD' and s['p_flags']&1]
+          def read(va,n):
+              for v,o,l in segs:
+                  if v<=va and va+n<=v+l:
+                      return data[o+va-v:o+va-v+n]
+              raise ValueError('not executable file-backed VA '+hx(va))
+          md=Cs(CS_ARCH_ARM64,CS_MODE_LITTLE_ENDIAN)
+          md.detail=True
+          def direct_target(w,pc):
+              if w&0xfc000000!=0x94000000:
+                  return None
+              imm=w&0x03ffffff
+              if imm&0x02000000: imm-=0x04000000
+              return pc+(imm<<2)
+          calls=defaultdict(list)
+          for va,off,size in segs:
+              for i,(w,) in enumerate(struct.iter_unpack('<I',data[off:off+size-size%4])):
+                  pc=va+4*i
+                  t=direct_target(w,pc)
+                  if t is not None: calls[t].append(pc)
+          def window(start,end):
+              out=[]
+              for pc in range(start,end,4):
+                  raw=read(pc,4)
+                  ins=next(md.disasm(raw,pc),None)
+                  row={'va':hx(pc),'word':hx(int.from_bytes(raw,'little'))}
+                  if ins:
+                      row.update(mnemonic=ins.mnemonic,operands=ins.op_str)
+                      t=direct_target(int.from_bytes(raw,'little'),pc)
+                      if t is not None:
+                          assert ins.mnemonic=='bl' and ins.operands[0].type==ARM64_OP_IMM and ins.operands[0].imm==t
+                          row['direct_target']=hx(t)
+                  else: row['undecoded']=True
+                  out.append(row)
+              return out
+          # Parse dynamic tags independently of absent section headers.
+          with p.open('rb') as f:
+              elf=ELFFile(f)
+              allsegs=[(int(s['p_vaddr']),int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_LOAD']
+              dyn=[(int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_DYNAMIC']
+          assert len(dyn)==1,dyn
+          def mapped(va,n):
+              for v,o,l in allsegs:
+                  if v<=va and va+n<=v+l: return data[o+va-v:o+va-v+n]
+              raise ValueError('unmapped '+hx(va))
+          def qword(va): return int.from_bytes(mapped(va,8),'little')
+          tags={}
+          off,n=dyn[0]
+          for t,v in struct.iter_unpack('<QQ',data[off:off+n-n%16]):
+              if t==0: break
+              tags[t]=v
+          print('DYNAMIC RELR TAGS',{hx(k):hx(tags[k]) for k in [35,36,37] if k in tags})
+          assert all(k in tags for k in [35,36,37]),'missing DT_RELR tags'
+          assert (tags[36],tags[35],tags[37])==(0x5ff410,4424,8)
+          relr=set()
+          cursor=0
+          for (w,) in struct.iter_unpack('<Q',mapped(tags[36],tags[35])):
+              if not w&1:
+                  relr.add(w)
+                  cursor=w+8
+              else:
+                  for bit in range(1,64):
+                      if w&(1<<bit): relr.add(cursor+(bit-1)*8)
+                  cursor+=63*8
+          assert len(relr)==27112,len(relr)
+          assert all(0x77ba60+i*8 in relr for i in range(13))
+          print('RELR VERIFIED',len(relr))
+          getters=[0x1e0cf8,0x1d29c4,0x1e29c4,0x1c78d8,0x1e4654,0x1e9aac,0x1d65d0,0x1ebae0,0x1ec9a4,0x1edc58]
+          got=[0x7a2778,0x7a27a8,0x7a2768,0x7a2698,0x7a25f8,0x7a25e8,0x7a25a0,0x7a2678,0x7a2660,0x7a2750]
+          descriptors=[]
+          for i,(g,c) in enumerate(zip(getters,got),1):
+              assert c in relr and c-8 in relr
+              row={'path':i,'getter':hx(g),'descriptor_got':hx(c),'descriptor_va':hx(qword(c)),'guard_va':hx(qword(c-8)),'instructions':window(g,g+0xc0)}
+              print('DESCRIPTOR',i,row['descriptor_va'],row['guard_va'])
+              descriptors.append(row)
+          assert len({r['descriptor_va'] for r in descriptors})==10
+          parent={'got':'0x7a25b0','va':hx(qword(0x7a25b0)),'guard_va':hx(qword(0x7a25a8)),'relr':0x7a25b0 in relr}
+          print('COMMON PARENT',json.dumps(parent))
+          base=qword(0x79f7d8)
+          assert 0x79f7d8 in relr
+          association=[]
+          for off,delta in [(0,0x10),(0x48,0x48)]:
+              va=base+delta
+              slots=[]
+              for k in range(16):
+                  loc=va+8*k
+                  t=qword(loc)
+                  if loc not in relr or t==0 or not any(v<=t<v+n for v,o,n in segs): break
+                  slots.append({'slot':k,'target':hx(t),'instructions':window(t,t+0x80)})
+              row={'offset':hx(off),'vptr':hx(va),'offset_to_top':hx(qword(va-16)),'slots':slots}
+              print('ASSOCIATION TABLE',hx(off),hx(va),[(x['slot'],x['target']) for x in slots])
+              association.append(row)
+          # Consumer windows include direct calls and indirect dispatch after the type match.
+          consumers={}
+          for start,end in [(0x1d0978,0x1d0b80),(0x1d0f14,0x1d103c),(0x1d1d78,0x1d1e30),(0x1d4bc4,0x1d4c24),(0x1d4c30,0x1d4f4c)]:
+              rows=window(start,end)
+              consumers[hx(start)]=rows
+              print('CONSUMER',hx(start))
+              for r in rows: print(r['va'],r.get('mnemonic','?'),r.get('operands',''))
+          report={'stage':'LGS84','relr_count':len(relr),'descriptors':descriptors,'common_parent':parent,'association_tables':association,'consumer_windows':consumers,'scope':'linked addresses, static candidate association table and bounded consumer windows; no runtime identity proof','validation':{'runtime':False,'production_schema_modified':False}}
+          Path('lgs84_descriptor_identity_association_evidence.json').write_text(json.dumps(report,indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lgs84-descriptor-identity-association-evidence
+          path: lgs84_descriptor_identity_association_evidence.json
+          if-no-files-found: error
