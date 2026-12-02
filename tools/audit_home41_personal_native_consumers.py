@@ -290,6 +290,85 @@ def relocation_identity_evidence(raw, segs, owner):
                            "Raw aligned values may be coincidental; adjacent loads do not prove GOT membership or object identity.",
                            "Non-adjacent loads and constructor stores remain untracked."]}
 
+def dynamic_provider_evidence(raw, owner):
+    """Reuse PT_DYNAMIC relocation decoder; distinguish exact address points from nearby aliases."""
+    from audit_home41_save_serializers import Elf
+    from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+    e=Elf(raw)
+    relr,rela=e.relocations()
+    targets=defaultdict(list)
+    for mode,base in PROVIDERS.items():
+        for delta in (-0x10,-8,0,8,0x10):
+            targets[base+delta].append({"mode":mode,"offset_from_known_base":delta})
+    cells=defaultdict(list)
+    for va in sorted(relr|set(rela)):
+        if va in relr:
+            value=struct.unpack("<Q",e.read(va,8))[0]
+            kind="RELR"
+        elif rela[va][0]==1027 and rela[va][1]==0:
+            value=rela[va][2]
+            kind="RELA_RELATIVE"
+        else:
+            continue
+        if value in targets:
+            cells[va].append({"target":value,"kind":kind,"aliases":targets[value]})
+    table_slots=[]
+    for mode,base in PROVIDERS.items():
+        for offset in (-16,-8,0,8,0xB8,0xC8,0xD0):
+            va=base+offset
+            stored=struct.unpack("<Q",e.read(va,8))[0]
+            resolved=stored if va in relr else (rela[va][2] if va in rela and rela[va][:2]==(1027,0) else None)
+            table_slots.append({"mode":mode,"offset":offset,"va":va,"raw":stored,
+                "relative_target":resolved,"target_executable":e.executable(resolved) if resolved is not None else None})
+    start,off,size=text_section(raw)
+    # Match ADRP + bounded non-adjacent ADD/LDR while the original page register is live.
+    # Control-flow boundaries and register writes end the candidate.
+    md=Cs(CS_ARCH_ARM64,CS_MODE_ARM)
+    md.detail=True
+    pages={v&~4095 for v in targets}|{v&~4095 for v in cells}
+    hits=[]
+    for delta in range(0,size,4):
+        pc=start+delta
+        op=struct.unpack_from("<I",raw,off+delta)[0]
+        if op&0x9F000000!=0x90000000:
+            continue
+        imm=signed(((op>>29)&3)|(((op>>5)&0x7FFFF)<<2),21)
+        page=(pc&~4095)+(imm<<12)
+        if page not in pages:
+            continue
+        f=owner(pc)
+        reg=op&31
+        if not f or reg==31:
+            continue
+        for n in range(1,min(12,(f[1]-pc)//4-1,(size-delta)//4-1)+1):
+            pos=delta+4*n
+            w=struct.unpack_from("<I",raw,off+pos)[0]
+            addr=None
+            if ((w>>5)&31)==reg:
+                if w&0xFF000000==0x91000000:
+                    addr=page+(((w>>10)&4095)<<(12 if w&(1<<22) else 0))
+                    if addr in targets:
+                        hits.append({"pc":pc,"use_pc":start+pos,"kind":"ADD","address":addr,
+                            "aliases":targets[addr],"fde":f,"distance":n})
+                elif w&0xFFC00000==0xF9400000:
+                    addr=page+8*((w>>10)&4095)
+                    if addr in cells:
+                        hits.append({"pc":pc,"use_pc":start+pos,"kind":"LDR","address":addr,
+                            "relocated_cell":cells[addr],"fde":f,"distance":n})
+            ins=next(md.disasm(raw[off+pos:off+pos+4],start+pos),None)
+            if ins is None or ins.mnemonic.startswith(("b.","cb","tb")) or ins.mnemonic in (
+                "b","bl","br","blr","ret","eret","brk","svc","hvc","smc"):
+                break
+            _,writes=ins.regs_access()
+            if any(md.reg_name(r) in (f"x{reg}",f"w{reg}") for r in writes):
+                break
+    return {"dynamic_relr_count":len(relr),"dynamic_rela_count":len(rela),
+            "table_slots":table_slots,"relocated_cells":[{"va":k,"evidence":v} for k,v in sorted(cells.items())],
+            "bounded_address_uses":hits,
+            "limitations":["Offsets around known table bases are hypotheses, not confirmed address points.",
+                           "Same-register forward scan only; no interprocedural dataflow or constructor identity.",
+                           "Exact pointer and address uses do not establish consumer semantics."]}
+
 def run(path):
     raw=path.read_bytes()
     if hashlib.sha256(raw).hexdigest()!=SHA:
@@ -344,10 +423,12 @@ def run(path):
     slot_dispatch=scan_slot_dispatch(raw,owner,refs)
     identity=provider_identity_evidence(raw,owner,refs,slot_dispatch)
     relocation=relocation_identity_evidence(raw,segs,owner)
+    dynamic=dynamic_provider_evidence(raw,owner)
     return {"elf_sha256":SHA,"fde_count":len(bounds),"providers":providers,
             "slot_dispatch_scan":slot_dispatch,
             "provider_identity_evidence":identity,
             "relocation_identity_evidence":relocation,
+            "dynamic_provider_evidence":dynamic,
             "known_wrappers":known,"field19_wrapper_candidates":candidates,
             "limitations":["Direct B/BL references only; indirect callers are not exhaustive.",
              "FDE ranges describe unwind coverage, not authoritative function names.",
@@ -364,6 +445,13 @@ def main():
     a.out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({"elf_sha256":SHA,"fde_count":report["fde_count"],
       "provider_count":len(report["providers"]),
+      "dynamic_summary": {"relr":report["dynamic_provider_evidence"]["dynamic_relr_count"],
+        "rela":report["dynamic_provider_evidence"]["dynamic_rela_count"],
+        "table_slots":len(report["dynamic_provider_evidence"]["table_slots"]),
+        "relocated_cells":len(report["dynamic_provider_evidence"]["relocated_cells"]),
+        "bounded_address_uses":len(report["dynamic_provider_evidence"]["bounded_address_uses"]),
+        "sample_cells":report["dynamic_provider_evidence"]["relocated_cells"][:8],
+        "sample_uses":report["dynamic_provider_evidence"]["bounded_address_uses"][:8]},
       "relocation_summary": {"sections":report["relocation_identity_evidence"]["relocation_sections"],
         "exact_addend_hits":len(report["relocation_identity_evidence"]["exact_addend_hits"]),
         "pointer_locations":len(report["relocation_identity_evidence"]["pointer_locations"]),
