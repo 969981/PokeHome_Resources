@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: true
 env:
-  TARGET_SHA: 88bc06ed4e4aa01e41e6f59621f27d1bd87b0b51
+  TARGET_SHA: d3f2facf9fa61630d361604a5e1def90be184de9
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -384,6 +384,15 @@ jobs:
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); a=d['baseline']; assert len(d['rows'])==18 and len({r['vptr'] for r in d['rows']})==18; assert a['status']=='profile-review' and {p['member_offset'] for p in a['points']}=={0,72,80}; assert d['complete_profiles']==sum(r['status']=='profile-review' for r in d['rows']); assert a['vptr'] in d['profile_matches'] and set(d['profile_matches'])<={r['vptr'] for r in d['rows'] if r['status']=='profile-review'}; assert all(r['approval']=='requires-independent-review' for r in d['rows']) and d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Holder companion profile report contract mismatch' }
           }
+          Invoke-PrivateStage 'native-upgrade-holder-caller-collision-self-test' { python scripts/runtime/native_upgrade_holder_caller_collision.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-holder-caller-collision-control' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $out = Join-Path $audit 'native-upgrade-holder-caller-collision.json'
+            python scripts/runtime/native_upgrade_holder_caller_collision.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --family (Join-Path $audit 'native-upgrade-holder-constructor-family.json') --profiles (Join-Path $audit 'native-upgrade-holder-companion-profiles.json') --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Holder caller collision analysis failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert {r['vptr'] for r in d['rows']}=={0x76cf70,0x773c98}; assert 0x773c98 in d['joint_matches']; assert set(d['joint_matches'])<=set(d['first_level_matches'])<={r['vptr'] for r in d['rows']}; assert all(r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Holder caller collision report contract mismatch' }
+          }
           if ($script:failed) { exit 1 }
       - name: Preserve audit and bounded diagnostics privately
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
@@ -405,7 +414,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json','native-upgrade-holder-migration.json','native-upgrade-structural-proposal.json','native-upgrade-store-chain-migration.json','native-upgrade-store-call-paths.json','native-upgrade-holder-context.json','native-upgrade-store-transfer.json','native-upgrade-store-membership.json','native-upgrade-linked-geometry.json','native-upgrade-linked-helpers.json','native-upgrade-store-geometry-review.json','native-upgrade-membership-mapped.json','native-upgrade-store-mutation.json','native-upgrade-relocation-benchmark.json','native-upgrade-store-member-reorder.json','native-upgrade-holder-indirect.json','native-upgrade-holder-exact-refs.json','native-upgrade-holder-multistep.json','native-upgrade-holder-constructor-family.json','native-upgrade-holder-companion-profiles.json')) {
+            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json','native-upgrade-block-similarity.json','native-upgrade-mutation-benchmark.json','native-upgrade-secondary-migration.json','native-upgrade-holder-migration.json','native-upgrade-structural-proposal.json','native-upgrade-store-chain-migration.json','native-upgrade-store-call-paths.json','native-upgrade-holder-context.json','native-upgrade-store-transfer.json','native-upgrade-store-membership.json','native-upgrade-linked-geometry.json','native-upgrade-linked-helpers.json','native-upgrade-store-geometry-review.json','native-upgrade-membership-mapped.json','native-upgrade-store-mutation.json','native-upgrade-relocation-benchmark.json','native-upgrade-store-member-reorder.json','native-upgrade-holder-indirect.json','native-upgrade-holder-exact-refs.json','native-upgrade-holder-multistep.json','native-upgrade-holder-constructor-family.json','native-upgrade-holder-companion-profiles.json','native-upgrade-holder-caller-collision.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
