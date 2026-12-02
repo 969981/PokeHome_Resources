@@ -1,0 +1,130 @@
+name: HOME 4.1.0 LGS74 registry factory provenance
+
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-personal-lgs74-factories.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf
+            derived/4.1.0/PersonalDataCore/lgs72_registry_registration_descriptor_evidence.json
+          sparse-checkout-cone-mode: false
+      - name: Install pinned independent disassembler
+        run: python -m pip install capstone==5.0.6 pyelftools==0.32
+      - name: Verify ELF and collect independent evidence
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, json, struct
+          from pathlib import Path
+          from collections import defaultdict
+          from elftools.elf.elffile import ELFFile
+          from capstone import Cs, CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN
+          from capstone.arm64_const import ARM64_OP_IMM
+          p=Path('57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf')
+          data=p.read_bytes()
+          assert len(data)==8261352, len(data)
+          assert hashlib.sha1(('blob %d\0'%len(data)).encode()+data).hexdigest()=='1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28'
+          baseline=json.loads(Path('derived/4.1.0/PersonalDataCore/lgs72_registry_registration_descriptor_evidence.json').read_text())
+          sites=[int(x,16) for x in baseline['collection']['end_write_sites']]
+          assert len(set(sites))==10
+          hx=lambda x: hex(x)
+          with p.open('rb') as f:
+              elf=ELFFile(f)
+              assert elf['e_machine']=='EM_AARCH64'
+              segs=[(int(s['p_vaddr']),int(s['p_offset']),int(s['p_filesz'])) for s in elf.iter_segments() if s['p_type']=='PT_LOAD' and s['p_flags']&1]
+          def read(va,n):
+              for v,o,l in segs:
+                  if v<=va and va+n<=v+l:
+                      return data[o+va-v:o+va-v+n]
+              raise ValueError('not executable file-backed VA '+hx(va))
+          md=Cs(CS_ARCH_ARM64,CS_MODE_LITTLE_ENDIAN)
+          md.detail=True
+          def direct_target(w,pc):
+              if w&0xfc000000!=0x94000000:
+                  return None
+              imm=w&0x03ffffff
+              if imm&0x02000000: imm-=0x04000000
+              return pc+(imm<<2)
+          calls=defaultdict(list)
+          for va,off,size in segs:
+              for i,(w,) in enumerate(struct.iter_unpack('<I',data[off:off+size-size%4])):
+                  pc=va+4*i
+                  t=direct_target(w,pc)
+                  if t is not None: calls[t].append(pc)
+          def window(start,end):
+              out=[]
+              for pc in range(start,end,4):
+                  raw=read(pc,4)
+                  ins=next(md.disasm(raw,pc),None)
+                  row={'va':hx(pc),'word':hx(int.from_bytes(raw,'little'))}
+                  if ins:
+                      row.update(mnemonic=ins.mnemonic,operands=ins.op_str)
+                      t=direct_target(int.from_bytes(raw,'little'),pc)
+                      if t is not None:
+                          assert ins.mnemonic=='bl' and ins.operands[0].type==ARM64_OP_IMM and ins.operands[0].imm==t
+                          row['direct_target']=hx(t)
+                  else: row['undecoded']=True
+                  out.append(row)
+              return out
+          # Registration callers are collected from the two dispatcher regions,
+          # not guessed from the end-store displacement.
+          dispatch=window(0x1d8700,0x1d8890)
+          targets=sorted({int(r['direct_target'],16) for r in dispatch if 'direct_target' in r and 0x1d9000<=int(r['direct_target'],16)<=sites[-1]})
+          known={0x1d99e4:0x1d9a5c,0x1d9dd4:0x1d9e70,0x1da6c0:0x1da738,0x1daab0:0x1dab28,0x1daea0:0x1daf18,0x1db290:0x1db308,0x1db680:0x1db6f8,0x1dba70:0x1dbae8}
+          def fmt(rows):
+              for r in rows:
+                  print(r['va'],r.get('mnemonic','?'),r.get('operands',''))
+          print('DISPATCH CALLS')
+          fmt(dispatch)
+          records=[]
+          for i,site in enumerate(sites):
+              assert int.from_bytes(read(site,4),'little')==0xf900fa68
+              prior=sites[i-1] if i else 0x1d9000
+              candidates=[t for t in targets if prior<t<site]
+              entry=candidates[-1] if len(candidates)==1 else None
+              start=entry if entry else max(prior+4,site-0x240)
+              rows=window(start,site+0x78)
+              slow=direct_target(int.from_bytes(read(site+0x10,4),'little'),site+0x10)
+              assert slow is not None
+              additional=direct_target(int.from_bytes(read(site+0x34,4),'little'),site+0x34)
+              assert additional==0x1f2760
+              factory=known.get(site)
+              fr=[]
+              if factory:
+                  assert direct_target(int.from_bytes(read(site-0x64,4),'little'),site-0x64)==factory
+                  fr=window(factory, min(slow,factory+0x150))
+              sr=window(slow,slow+0x100)
+              print('PATH',i+1,'store',hx(site),'dispatcher_targets',[hx(t) for t in candidates],'factory',hx(factory) if factory else None,'slow',hx(slow))
+              print('REGISTRATION')
+              fmt(rows)
+              print('FACTORY')
+              fmt(fr)
+              print('SLOW PATH')
+              fmt(sr)
+              for t in candidates:
+                  print('REGISTRATION CALLERS',hx(t),[hx(c) for c in calls[t]])
+              records.append({'store':hx(site),'dispatcher_target_candidates':[hx(t) for t in candidates],'registration_entry_candidate':hx(entry) if entry else None,'registration_callers':{hx(t):[hx(c) for c in calls[t]] for t in candidates},'factory_candidate':hx(factory) if factory else None,'factory_callsite':hx(site-0x64) if factory else None,'slow_callsite':hx(site+0x10),'slow_target':hx(slow),'additional_registration_callsite':hx(site+0x34),'registration_instructions':rows,'factory_instructions':fr,'slow_instructions':sr})
+          extra=window(0x1f2760,0x1f2860)
+          print('ADDITIONAL REGISTRATION')
+          fmt(extra)
+          report={'stage':'LGS74','source_git_blob':'1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28','source_sha256':hashlib.sha256(data).hexdigest(),'dispatcher_window':dispatch,'records':records,'additional_registration':extra,'verified_end_store_count':len(records),'direct_factory_candidate_count':len(known),'receiver_identity_claim':'not asserted; inspect raw data flow','validation':{'runtime':False,'production_schema_modified':False}}
+          Path('lgs74_registry_factory_evidence.json').write_text(json.dumps(report,indent=2)+'\n')
+          print('SUMMARY: ten slow-path and additional helper BL sites verified; eight factory call candidates checked')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lgs74-registry-factory-evidence
+          path: lgs74_registry_factory_evidence.json
+          if-no-files-found: error
