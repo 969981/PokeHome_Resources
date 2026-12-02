@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 01a118d7fdf7d50d8eecd87e4a1db1cabc4a540f
+  TARGET_SHA: 28c8c6eefc864b467d571ca665d7d0f24b6c8f66
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -277,7 +277,7 @@ jobs:
             $out = Join-Path $audit 'native-upgrade-vptr-indirect.json'
             python scripts/runtime/native_upgrade_vptr_indirect.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --checklist (Join-Path $audit 'upgrade-upgrade_checklist.json') --output $out
             if ($LASTEXITCODE -ne 0) { throw 'Indirect Vptr screening failed' }
-            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==5; box=next(r for r in d['rows'] if r['symbol']=='HomeRuntime.Scene.BoxVptrRva'); assert any(p['data_cell_rva']==0x7a0528 and p['target_vptr']==0x76d3a8 and p['member_offset']==0 for p in box['publications']); assert all(r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'" $out
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==5; assert len(d['box_landmark_window'])==12; box=next(r for r in d['rows'] if r['symbol']=='HomeRuntime.Scene.BoxVptrRva'); assert any(p['data_cell_rva']==0x7a0528 and p['target_vptr']==0x76d3a8 and p['member_offset']==0 for p in box['publications']); assert all(r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Indirect Vptr positive control mismatch' }
           }
           Invoke-PrivateStage 'native-upgrade-vptr-boundaries-self-test' { python scripts/runtime/native_upgrade_vptr_boundaries.py --self-test }
@@ -295,6 +295,13 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Synthetic ELF migration failed' }
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['passed']==5; assert sum(r['matched_functions'] for r in d['cases'])==24; assert sum(r['matched_slots'] for r in d['cases'])==18; assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Synthetic ELF migration metrics mismatch' }
+          }
+          Invoke-PrivateStage 'native-upgrade-synthetic-graph-control' {
+            $out = Join-Path $audit 'native-upgrade-synthetic-graph.json'
+            python scripts/runtime/native_upgrade_synthetic_graph.py --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Synthetic ELF graph and member evidence failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['retained_calls']==[[1,2]] and d['removed_calls']==[[1,3]] and d['added_calls']==[[1,4]]; assert len(d['operand_report']['changes'])==1; assert len(d['path_report']['changes'])==2; assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Synthetic ELF graph metrics mismatch' }
           }
           Invoke-PrivateStage 'native-upgrade-vptr-alignment-self-test' { python scripts/runtime/native_upgrade_vptr_alignment.py }
           Invoke-PrivateStage 'native-upgrade-vptr-migration-self-test' { python scripts/runtime/native_upgrade_vptr_migration.py --self-test }
@@ -403,7 +410,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json','native-upgrade-fingerprint-db-control.json','native-upgrade-fingerprints.zip','native-upgrade-fuzzy-control.json','native-upgrade-fuzzy-parts.json','native-upgrade-pipeline-control.json','native-upgrade-resume-first.json','native-upgrade-resume-second.json','native-upgrade-review.md','native-upgrade-getter-control.json','native-upgrade-global-paths.json','native-upgrade-slot-layout.json','native-upgrade-store-definitions.json','native-upgrade-savepicker.json','native-upgrade-savepicker-vptr.json','native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json')) {
+            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json','native-upgrade-fingerprint-db-control.json','native-upgrade-fingerprints.zip','native-upgrade-fuzzy-control.json','native-upgrade-fuzzy-parts.json','native-upgrade-pipeline-control.json','native-upgrade-resume-first.json','native-upgrade-resume-second.json','native-upgrade-review.md','native-upgrade-getter-control.json','native-upgrade-global-paths.json','native-upgrade-slot-layout.json','native-upgrade-store-definitions.json','native-upgrade-savepicker.json','native-upgrade-savepicker-vptr.json','native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
