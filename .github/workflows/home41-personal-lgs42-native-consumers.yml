@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d2c59e1c22f7d270f6255730e619e0ca7b0a8c37
+          ref: d5293696a0870508a3aa0289485d3b835197f25a
           persist-credentials: false
           filter: blob:none
           sparse-checkout-cone-mode: false
@@ -23,19 +23,21 @@ jobs:
             /tools/audit_home41_personal_native_consumers.py
             /tools/home41_elf_resource_xrefs.py
             /tools/home41_elf_disasm_windows.py
+            /tools/audit_home41_save_serializers.py
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install pinned disassembler and compile research tools
         run: |
           python -m pip install capstone==5.0.6
-          python -m py_compile tools/audit_home41_personal_native_consumers.py
+          python -m py_compile tools/audit_home41_personal_native_consumers.py tools/audit_home41_save_serializers.py
+          python tools/audit_home41_save_serializers.py --self-test
       - name: Original ELF direct consumers and provider slot evidence
         run: |
-          python tools/audit_home41_personal_native_consumers.py --elf 57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf --out evidence/lgs46_native_consumers.json
+          python tools/audit_home41_personal_native_consumers.py --elf 57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf --out evidence/lgs47_native_consumers.json
       - uses: actions/upload-artifact@v4
         with:
-          name: lgs46-personal-native-consumers
-          path: evidence/lgs46_native_consumers.json
+          name: lgs47-personal-native-consumers
+          path: evidence/lgs47_native_consumers.json
           if-no-files-found: error
           retention-days: 30
