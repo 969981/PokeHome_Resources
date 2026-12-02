@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""SHA-pinned static consumer evidence; no semantic promotion or game writes."""
+import argparse
+from bisect import bisect_right
+from collections import defaultdict
+import hashlib
+import json
+from pathlib import Path
+import re
+import struct
+import subprocess
+from home41_elf_resource_xrefs import elf_segments, signed
+from home41_elf_disasm_windows import window
+
+SHA = "bdb558f795710a89aee1af7ed3b5de359a4ca0b4fef6dcdca62e597b9d45df7a"
+PROVIDERS = dict(zip((0,1,2,3,4,5,7),
+                     (0x799000,0x798b60,0x7995d8,0x799150,0x798da0,0x799838,0x799390)))
+KNOWN = {
+    "za_flag23_wrapper": 0x5006A0, "za_flag24_wrapper": 0x500770,
+    "learn_count_wrapper": 0x4FFC50, "learn_second_wrapper": 0x4FFCE8,
+    "learn_third_wrapper": 0x4FFDAC, "learn_first_wrapper": 0x500044,
+    "learn_consumer": 0x535280,
+}
+FLAG_CALLS = {0x5006A0: {0x1D0B68,0x1D0C38,0x1D144C,0x1D1798,0x1D1804,0x1D2244},
+              0x500770: {0x1D0FD4}}
+
+def read_va(raw, segs, va, fmt):
+    width = struct.calcsize(fmt)
+    for s in segs:
+        if s["vaddr"] <= va and va + width <= s["vaddr"] + s["size"]:
+            return struct.unpack_from(fmt, raw, s["file_offset"] + va-s["vaddr"])[0]
+    raise ValueError(f"unmapped RVA {va:x}")
+
+def direct_calls(raw, segs):
+    # Pinned .text boundaries from LGS22, rather than scanning rodata in executable LOADs.
+    start, end = 0xA38, 0xA38 + 0x5F82A0
+    refs = defaultdict(list)
+    for pc in range(start,end,4):
+        op = read_va(raw,segs,pc,"<I")
+        if op & 0x7C000000 == 0x14000000:
+            target = pc + 4*signed(op & 0x3ffffff,26)
+            refs[target].append({"pc":pc,"kind":"BL" if op & 0x80000000 else "B",
+                                 "opcode":f"{op:08x}"})
+    return refs
+
+def ranges(path):
+    txt = subprocess.check_output(["readelf","--debug-dump=frames",str(path)],text=True)
+    result = sorted(set((int(a,16),int(b,16)) for a,b in
+                 re.findall(r"FDE[^\n]*pc=([0-9a-fA-F]+)\.\.([0-9a-fA-F]+)",txt) if int(a,16)<int(b,16)))
+    if not result:
+        raise ValueError("no FDE bounds available")
+    return result
+
+def run(path):
+    raw=path.read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=SHA:
+        raise ValueError("original ELF hash mismatch")
+    segs=elf_segments(raw)
+    refs=direct_calls(raw,segs)
+    bounds=ranges(path)
+    starts=[a for a,b in bounds]
+    def owner(pc):
+        idx=bisect_right(starts,pc)-1
+        return list(bounds[idx]) if idx>=0 and bounds[idx][0]<=pc<bounds[idx][1] else None
+    def decode(pc,before,after):
+        return [{"pc":a,"mnemonic":m,"operands":o,"bytes_le":h}
+                for a,m,o,h in window(raw,segs,pc,before,after)]
+    def describe(pc):
+        f=owner(pc)
+        # Include bounded local window even if FDE is unavailable; report that explicitly.
+        return {"pc":pc,"fde":f,"window":decode(pc,0x28,0x80)}
+    def calls(target):
+        return [dict(r,fde=owner(r["pc"])) for r in refs[target]]
+    for target,expected in FLAG_CALLS.items():
+        actual={r["pc"] for r in refs[target]}
+        if not expected <= actual:
+            raise ValueError(f"known flag call sites missing for {target:x}")
+    providers={}
+    for mode,base in PROVIDERS.items():
+        providers[str(mode)]={}
+        for slot in (0xB8,0xC8,0xD0):
+            getter=read_va(raw,segs,base+slot,"<Q")
+            ins=decode(getter,0,0x90)
+            if slot==0xB8 and not any(i["mnemonic"]=="ldrh" and "#0x2a" in i["operands"] for i in ins):
+                raise ValueError(f"field19 vtable offset not found in mode {mode}")
+            providers[str(mode)][hex(slot)]={"getter":getter,"fde":owner(getter),"instructions":ins}
+    # Recover public wrapper candidates loading slot +B8 and then invoking
+    # that register. This is a local syntactic match, not global dataflow.
+    code=decode(0x4FE800,0,0x1C00)
+    candidates=[]
+    for idx,i in enumerate(code):
+        m=re.fullmatch(r"(x\d+), \[x\d+, #0xb8\]",i["operands"])
+        if i["mnemonic"]!="ldr" or not m:
+            continue
+        reg=m.group(1)
+        for j in code[idx+1:idx+7]:
+            if j["mnemonic"] in ("blr","br") and j["operands"]==reg:
+                f=owner(i["pc"])
+                candidates.append({"load":i,"invoke":j,"fde":f,
+                                   "direct_callers":calls(f[0]) if f else []})
+                break
+    known={name:{"target":target,"direct_callers":calls(target),
+                "call_windows":[describe(r["pc"]) for r in refs[target]]}
+           for name,target in KNOWN.items()}
+    return {"elf_sha256":SHA,"fde_count":len(bounds),"providers":providers,
+            "known_wrappers":known,"field19_wrapper_candidates":candidates,
+            "limitations":["Direct B/BL references only; indirect callers are not exhaustive.",
+             "FDE ranges describe unwind coverage, not authoritative function names.",
+             "Slot-load matches and local windows do not prove semantic identity.",
+             "No dynamic execution, no change to candidate schema."]}
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--elf",type=Path,required=True)
+    p.add_argument("--out",type=Path,required=True)
+    a=p.parse_args()
+    report=run(a.elf)
+    a.out.parent.mkdir(parents=True,exist_ok=True)
+    a.out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+    print(json.dumps({"elf_sha256":SHA,"fde_count":report["fde_count"],
+      "provider_count":len(report["providers"]),
+      "known_direct_call_counts":{k:len(v["direct_callers"]) for k,v in report["known_wrappers"].items()},
+      "field19_wrapper_candidates":[{"load":x["load"]["pc"],"invoke":x["invoke"]["pc"],"fde":x["fde"],"direct_callers":len(x["direct_callers"])} for x in report["field19_wrapper_candidates"]]},sort_keys=True))
+    print("LGS42 static native consumer evidence PASS")
+if __name__=="__main__":
+    main()
