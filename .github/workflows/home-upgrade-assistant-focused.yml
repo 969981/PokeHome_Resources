@@ -1,0 +1,252 @@
+name: HOME Upgrade Assistant focused acceptance
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home-upgrade-assistant-focused.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: home-upgrade-assistant-focused
+  cancel-in-progress: true
+env:
+  TARGET_SHA: 18879f664492d290eec00d90c87d117f1e86c8ea
+  DOTNET_NOLOGO: 'true'
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/4.1.0' && github.repository == '969981/PokeHome_Resources' && github.actor == '969981'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - name: Enable long paths
+        shell: pwsh
+        run: git config --global core.longpaths true
+      - name: Checkout pinned private revision
+        id: checkout
+        uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: ${{ env.TARGET_SHA }}
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          persist-credentials: false
+          path: target
+      - name: Checkout pinned private inventory baseline
+        uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: 7cbd9f0460b69572696f6ac3ec931e1da4675ce4
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          persist-credentials: false
+          path: inventory-baseline
+          sparse-checkout: docs/devlog/ci/runtime-definitions-46614349393-1/upgrade-upgrade_checklist.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Focused offline upgrade acceptance
+        working-directory: target
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          if ((git rev-parse HEAD).Trim() -ne $env:TARGET_SHA) { throw 'Pinned target mismatch' }
+          $temp = Join-Path $env:RUNNER_TEMP 'home-upgrade-focused'
+          New-Item -ItemType Directory -Force $temp | Out-Null
+          $script:failed = $false
+          function Invoke-PrivateStage {
+            param([string]$Stage,[scriptblock]$Command)
+            $log = Join-Path $temp "$Stage.log"
+            $ok = $false
+            try {
+              & $Command *> $log
+              $ok = ($LASTEXITCODE -eq 0)
+            } catch {
+              $_ | Out-String | Add-Content $log
+            }
+            $state = if ($ok) { 'PASS' } else { 'FAIL' }
+            "$Stage $state" >> $env:GITHUB_STEP_SUMMARY
+            if ($ok) { Write-Host "$Stage PASS" }
+            else { $script:failed = $true; Write-Host "::error::$Stage failed (private diagnostics suppressed)" }
+          }
+          "Pinned target: $env:TARGET_SHA" >> $env:GITHUB_STEP_SUMMARY
+          $audit = Join-Path $temp 'audit'
+          $baseline = Join-Path $env:GITHUB_WORKSPACE 'inventory-baseline/docs/devlog/ci/runtime-definitions-46614349393-1/upgrade-upgrade_checklist.json'
+          Invoke-PrivateStage 'native-upgrade-dependencies' { python -m pip install pyelftools==0.32 }
+          Invoke-PrivateStage 'audit-self-test' { python scripts/runtime/audit_runtime_definitions.py --self-test }
+          Invoke-PrivateStage 'upgrade-inventory-self-test' { python scripts/runtime/build_upgrade_inventory.py --self-test }
+          Invoke-PrivateStage 'historical-fingerprint-self-test' { python scripts/runtime/historical_fingerprint_benchmark.py --self-test }
+          Invoke-PrivateStage 'elf-fingerprint-self-test' { python scripts/runtime/elf_function_fingerprints.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-self-test' { python scripts/runtime/native_upgrade_candidates.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-relations-self-test' { python scripts/runtime/native_upgrade_relations.py }
+          Invoke-PrivateStage 'native-upgrade-audit-self-test' { python scripts/runtime/native_upgrade_audit.py }
+          Invoke-PrivateStage 'native-upgrade-dataflow-self-test' { python scripts/runtime/native_upgrade_dataflow.py }
+          Invoke-PrivateStage 'native-upgrade-store-evidence-self-test' { python scripts/runtime/native_upgrade_store_evidence.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-cfg-self-test' { python scripts/runtime/native_upgrade_cfg_dataflow.py }
+          Invoke-PrivateStage 'native-upgrade-evidence-gaps-self-test' { python scripts/runtime/native_upgrade_evidence_gaps.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-assignment-self-test' { python scripts/runtime/native_upgrade_assignment.py }
+          Invoke-PrivateStage 'native-upgrade-crosswalk-self-test' { python scripts/runtime/native_upgrade_crosswalk.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-fingerprint-db-self-test' { python scripts/runtime/native_upgrade_fingerprint_db.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-archive-self-test' { python scripts/runtime/native_upgrade_archive.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-fuzzy-db-self-test' { python scripts/runtime/native_upgrade_fuzzy_db.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-pipeline-self-test' { python scripts/runtime/native_upgrade_pipeline.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-getter-self-test' { python scripts/runtime/native_upgrade_getter_evidence.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-global-paths-self-test' { python scripts/runtime/native_upgrade_global_paths.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-slot-layout-self-test' { python scripts/runtime/native_upgrade_slot_layout.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-store-definition-self-test' { python scripts/runtime/native_upgrade_store_definition_report.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-savepicker-self-test' { python scripts/runtime/native_upgrade_savepicker_evidence.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-relr-self-test' { python scripts/runtime/native_upgrade_relr.py }
+          Invoke-PrivateStage 'native-upgrade-savepicker-vptr-self-test' { python scripts/runtime/native_upgrade_savepicker_vptr.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-scene-self-test' { python scripts/runtime/native_upgrade_scene_evidence.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-vptr-indirect-self-test' { python scripts/runtime/native_upgrade_vptr_indirect.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-vptr-boundaries-self-test' { python scripts/runtime/native_upgrade_vptr_boundaries.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-vptr-alignment-self-test' { python scripts/runtime/native_upgrade_vptr_alignment.py }
+          Invoke-PrivateStage 'native-upgrade-vptr-migration-self-test' { python scripts/runtime/native_upgrade_vptr_migration.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-resume-self-test' { python scripts/runtime/native_upgrade_resume.py }
+          Invoke-PrivateStage 'native-upgrade-proposal-self-test' { python scripts/runtime/native_upgrade_proposal.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-proposal-preview-self-test' { python scripts/runtime/native_upgrade_proposal_preview.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-dependencies-self-test' { python scripts/runtime/native_upgrade_dependencies.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-run-journal-self-test' { python scripts/runtime/native_upgrade_run_journal.py }
+          Invoke-PrivateStage 'native-upgrade-review-cli-self-test' { python scripts/runtime/native_upgrade_review_cli.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-derived-review-self-test' { python scripts/runtime/native_upgrade_derived_review.py --self-test }
+          Invoke-PrivateStage 'upgrade-assistant-self-test' { python scripts/runtime/upgrade_evidence_assistant.py --self-test }
+          Invoke-PrivateStage 'runtime-address-audit' { python scripts/runtime/audit_runtime_definitions.py --check --output $audit }
+          Invoke-PrivateStage 'upgrade-evidence-inventory' { python scripts/runtime/build_upgrade_inventory.py --check --output $audit --baseline $baseline }
+          Invoke-PrivateStage 'native-upgrade-cfi-callgraph' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            if ((Get-FileHash -LiteralPath $elf -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'bdb558f795710a89aee1af7ed3b5de359a4ca0b4fef6dcdca62e597b9d45df7a') { throw 'Pinned ELF mismatch' }
+            $report = Join-Path $audit 'native-upgrade-callgraph.json'
+            python scripts/runtime/native_upgrade_candidates.py --elf $elf --output $report
+            if ($LASTEXITCODE -ne 0) { throw 'CFI extraction failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['manifest']['functions']) > 23; assert len(d['call_graph']) == len(d['manifest']['functions']); assert d['manifest']['cfi_framing']['ending']=='header-indexed'; assert d['approval']=='none'; h=json.load(open(sys.argv[2],encoding='utf-8')); known={(r['rva'],r['end_rva']) for r in h['functions']}; actual={(r['start_rva'],r['end_rva']) for r in d['manifest']['functions']}; assert known <= actual, (len(known),len(known-actual))" $report (Join-Path $audit 'historical-41-fingerprints.json')
+          }
+          Invoke-PrivateStage 'native-upgrade-fingerprint-db-build' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $db = Join-Path $audit 'native-upgrade-fingerprints.sqlite'
+            python scripts/runtime/native_upgrade_fingerprint_db.py --elf $elf --manifest (Join-Path $audit 'native-upgrade-callgraph.json') --database $db
+            if ($LASTEXITCODE -ne 0) { throw 'Fingerprint database build failed' }
+          }
+          Invoke-PrivateStage 'native-upgrade-fingerprint-db-readback' {
+            $db = Join-Path $audit 'native-upgrade-fingerprints.sqlite'
+            python scripts/runtime/native_upgrade_fingerprint_db.py --database $db --verify --expected-sha bdb558f795710a89aee1af7ed3b5de359a4ca0b4fef6dcdca62e597b9d45df7a
+            if ($LASTEXITCODE -ne 0) { throw 'Fingerprint database readback failed' }
+            python -c "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); assert d.execute('SELECT count(*) FROM functions').fetchone()[0]==25803; assert d.execute('SELECT count(*) FROM edges').fetchone()[0]>0; assert d.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; d.close()" $db
+            if ($LASTEXITCODE -ne 0) { throw 'Independent database query failed' }
+          }
+          Invoke-PrivateStage 'native-upgrade-scene-control' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $out = Join-Path $audit 'native-upgrade-scene.json'
+            python scripts/runtime/native_upgrade_scene_evidence.py --elf $elf --checklist (Join-Path $audit 'upgrade-upgrade_checklist.json') --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Scene evidence failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['definitions'])==28; assert d['counts']=={'static-value-match':4,'unresolved':24}; assert all(r['approval']=='requires-independent-review' for r in d['definitions']); assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Scene evidence coverage mismatch' }
+          }
+          Invoke-PrivateStage 'native-upgrade-vptr-indirect-control' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $out = Join-Path $audit 'native-upgrade-vptr-indirect.json'
+            python scripts/runtime/native_upgrade_vptr_indirect.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --checklist (Join-Path $audit 'upgrade-upgrade_checklist.json') --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Indirect Vptr screening failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==5; assert len(d['box_landmark_window'])==12; box=next(r for r in d['rows'] if r['symbol']=='HomeRuntime.Scene.BoxVptrRva'); assert any(p['data_cell_rva']==0x7a0528 and p['target_vptr']==0x76d3a8 and p['member_offset']==0 for p in box['publications']); assert all(r['approval']=='requires-independent-review' for r in d['rows']); assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Indirect Vptr positive control mismatch' }
+          }
+          Invoke-PrivateStage 'native-upgrade-vptr-boundaries-control' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $out = Join-Path $audit 'native-upgrade-vptr-boundaries.json'
+            python scripts/runtime/native_upgrade_vptr_boundaries.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --checklist (Join-Path $audit 'upgrade-upgrade_checklist.json') --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Vptr boundaries screen failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==4; assert all(r['contiguous_function_slots'] and r['approval']=='requires-independent-review' for r in d['rows']); assert all(r['vptr']+s['slot_offset']<r['next_known_address_point']-16 for r in d['rows'] if r['next_known_address_point'] is not None for s in r['contiguous_function_slots']); x=next(r for r in d['rows'] if r['symbol'].endswith('.ControllerSecondaryVptrRva')); assert len(x['contiguous_function_slots'])==3; assert d['controller_secondary_review']['approval']=='requires-independent-review'; assert d['controller_secondary_review']['candidate_value']==d['controller_secondary_review']['baseline_value']==0x50; assert d['controller_secondary_review']['definition_status']=='static-candidate-value-match'; assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Vptr window boundary contract mismatch' }
+          }
+          Invoke-PrivateStage 'native-upgrade-vptr-migration-control' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $db = Join-Path $audit 'native-upgrade-fingerprints.sqlite'
+            $out = Join-Path $audit 'native-upgrade-vptr-migration.json'
+            python scripts/runtime/native_upgrade_vptr_migration.py --elf $elf --old-db $db --new-db $db --boundaries (Join-Path $audit 'native-upgrade-vptr-boundaries.json') --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Vptr migration control failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==4 and d['unique_function_anchors']==12238; assert all('ordered_alignment' in r for r in d['rows']); assert all(c['approval']=='requires-independent-review' for r in d['rows'] for c in r['ordered_alignment']['candidates']); assert all(r['approval']=='requires-independent-review' for r in d['rows']); assert all(r['candidates'][0]['vptr']==r['old_vptr'] for r in d['rows'] if r['status']=='unique-full-anchor-candidate'); assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Vptr migration identity control mismatch' }
+          }
+          Invoke-PrivateStage 'native-upgrade-synthetic-elf-control' {
+            $out = Join-Path $audit 'native-upgrade-synthetic-elf.json'
+            python scripts/runtime/native_upgrade_synthetic_elf.py --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Synthetic ELF migration failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['passed']==5; assert sum(r['matched_functions'] for r in d['cases'])==24; assert sum(r['matched_slots'] for r in d['cases'])==18; assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Synthetic ELF migration metrics mismatch' }
+          }
+          Invoke-PrivateStage 'native-upgrade-synthetic-graph-control' {
+            $out = Join-Path $audit 'native-upgrade-synthetic-graph.json'
+            python scripts/runtime/native_upgrade_synthetic_graph.py --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Synthetic ELF graph and member evidence failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['retained_calls']==[[1,2]] and d['removed_calls']==[[1,3]] and d['added_calls']==[[1,4]]; assert len(d['operand_report']['changes'])==1; assert len(d['path_report']['changes'])==2; assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Synthetic ELF graph metrics mismatch' }
+          }
+          Invoke-PrivateStage 'native-upgrade-synthetic-fuzzy-control' {
+            $out = Join-Path $audit 'native-upgrade-synthetic-fuzzy.json'
+            python scripts/runtime/native_upgrade_synthetic_fuzzy.py --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Synthetic fuzzy recovery failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['passed']==2; a,b=d['cases']; assert a['forward']['candidates'][0]['rva']==a['truth_rva']; assert b['forward']['score_gap']==0 and b['relation']['status']!='reciprocal-candidate'; assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Synthetic fuzzy metrics mismatch' }
+          }
+          if ($script:failed) { exit 1 }
+      - name: Preserve audit and bounded diagnostics privately
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
+        working-directory: target
+        env:
+          GH_TOKEN: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $temp = Join-Path $env:RUNNER_TEMP 'home-upgrade-focused'
+          if (-not (Test-Path $temp)) { throw 'No private diagnostic directory' }
+          if ((git rev-parse HEAD).Trim() -ne $env:TARGET_SHA) { throw 'Pinned target mismatch' }
+          $meta = & gh api repos/969981/HOME-Live-Plugin-CHS 2>$null
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot verify private destination' }
+          $repository = $meta | ConvertFrom-Json
+          if (-not $repository.private -or $repository.full_name -ne '969981/HOME-Live-Plugin-CHS') { throw 'Unexpected destination visibility' }
+          $relative = "docs/devlog/ci/upgrade-focused-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Force $relative | Out-Null
+          $audit = Join-Path $temp 'audit'
+          if (Test-Path $audit) {
+            foreach ($name in @('native-upgrade-scene.json','native-upgrade-vptr-indirect.json','native-upgrade-vptr-boundaries.json','native-upgrade-vptr-migration.json','native-upgrade-synthetic-elf.json','native-upgrade-synthetic-graph.json','native-upgrade-synthetic-fuzzy.json')) {
+              $file = Join-Path $audit $name
+              if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
+            }
+          }
+          $stages = @()
+          foreach ($file in Get-ChildItem -LiteralPath $temp -Filter '*.log' -File) {
+            $lines = @(Get-Content -LiteralPath $file.FullName)
+            $interesting = @($lines | Where-Object { $_ -match 'error|failed|exception|assert|expected|actual|passed|total' } | Select-Object -Last 120)
+            $stages += [ordered]@{stage=$file.BaseName;diagnostics=@($interesting | ForEach-Object { $_.Substring(0,[Math]::Min(1500,$_.Length)) });tail=@($lines | Select-Object -Last 30 | ForEach-Object { $_.Substring(0,[Math]::Min(1500,$_.Length)) })}
+          }
+          $suites = @()
+          foreach ($name in @('core','host')) {
+            $file = Join-Path $temp "$name.trx"
+            if (Test-Path $file) {
+              try {
+                [xml]$trx = Get-Content -Raw -LiteralPath $file
+                $counters = $trx.SelectSingleNode("//*[local-name()='Counters']")
+                if ($counters) {
+                  $suites += [ordered]@{suite=$name;total=$counters.GetAttribute('total');passed=$counters.GetAttribute('passed');failed=$counters.GetAttribute('failed');notExecuted=$counters.GetAttribute('notExecuted')}
+                }
+              } catch {}
+            }
+          }
+          [ordered]@{target=$env:TARGET_SHA;runId=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT;stages=$stages;suites=$suites} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $relative 'ci-result.json') -Encoding utf8NoBOM
+          & git add -- $relative *> (Join-Path $temp 'stage.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Private evidence staging failed' }
+          $staged = @(git diff --cached --name-only)
+          if (-not $staged.Count -or @($staged | Where-Object { -not $_.StartsWith("$relative/") }).Count) { throw 'Unexpected staged paths' }
+          & gh auth setup-git --hostname github.com *> (Join-Path $temp 'auth.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Private evidence authentication failed' }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          & git commit -m 'test: retain private runtime audit evidence [skip ci]' *> (Join-Path $temp 'commit.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Private evidence commit failed' }
+          $branch = "refs/heads/ci/upgrade-focused-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          & git push 'https://github.com/969981/HOME-Live-Plugin-CHS.git' "HEAD:$branch" *> (Join-Path $temp 'push.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Private evidence push failed' }
+          'Audit evidence published privately' >> $env:GITHUB_STEP_SUMMARY
+      - name: Remove private temporary reports
+        if: always()
+        shell: pwsh
+        run: Remove-Item (Join-Path $env:RUNNER_TEMP 'home-upgrade-focused') -Recurse -Force -ErrorAction SilentlyContinue
