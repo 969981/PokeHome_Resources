@@ -442,6 +442,43 @@ def constructor_evidence(raw, dynamic, refs, owner):
         "Stops at branches and calls; no stack spills, receiver identity, or interprocedural proof.",
         "Store of expected address point is evidence, not semantic field identification."]}
 
+def constructor_caller_evidence(raw, constructors, refs, owner, providers):
+    """Record exact incoming direct edges and bounded caller instructions."""
+    from audit_home41_save_serializers import Elf
+    from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+    e=Elf(raw)
+    md=Cs(CS_ARCH_ARM64,CS_MODE_ARM)
+    md.detail=True
+    def decode(lo,hi):
+        return [{"pc":i.address,"mnemonic":i.mnemonic,"operands":i.op_str,"bytes_le":i.bytes.hex()}
+                for i in md.disasm(e.read(lo,hi-lo),lo)]
+    bodies={}
+    edges=[]
+    for row in constructors["functions"]:
+        for edge in row["direct_callers"]:
+            f=edge["fde"]
+            pc=edge["pc"]
+            if not f:
+                edges.append({"modes":row["modes"],"pc":pc,"kind":edge["kind"],"fde":None})
+                continue
+            if f[1]-f[0]<=0x4000 and f[0] not in bodies:
+                code=decode(*f)
+                bodies[f[0]]={"fde":f,"complete_decode":4*len(code)==f[1]-f[0],
+                    "instructions":code,"incoming":[dict(x,fde=owner(x["pc"])) for x in refs[f[0]]]}
+            local=decode(max(f[0],pc-0x30),min(f[1],pc+0x24))
+            edges.append({"modes":row["modes"],"pc":pc,"kind":edge["kind"],"fde":f,
+                "window":local,"constructor":row["fde"][0]})
+    getter_refs=[]
+    for mode,slots in providers.items():
+        for slot,detail in slots.items():
+            getter=detail["getter"]
+            getter_refs.append({"mode":mode,"slot":slot,"getter":getter,"fde":owner(getter),
+                "direct_callers":[dict(x,fde=owner(x["pc"])) for x in refs[getter]]})
+    return {"edges":edges,"caller_bodies":list(bodies.values()),"getter_direct_references":getter_refs,
+        "limitations":["Direct B/BL edges only; no inferred indirect call or object provenance.",
+        "Complete bodies capped at 16 KiB per caller; local instruction windows are not path-sensitive.",
+        "A shared getter address may occur in several modes; counts are not unique call sites."]}
+
 def run(path):
     raw=path.read_bytes()
     if hashlib.sha256(raw).hexdigest()!=SHA:
@@ -498,12 +535,14 @@ def run(path):
     relocation=relocation_identity_evidence(raw,segs,owner)
     dynamic=dynamic_provider_evidence(raw,owner)
     constructors=constructor_evidence(raw,dynamic,refs,owner)
+    caller_evidence=constructor_caller_evidence(raw,constructors,refs,owner,providers)
     return {"elf_sha256":SHA,"fde_count":len(bounds),"providers":providers,
             "slot_dispatch_scan":slot_dispatch,
             "provider_identity_evidence":identity,
             "relocation_identity_evidence":relocation,
             "dynamic_provider_evidence":dynamic,
             "constructor_evidence":constructors,
+            "constructor_caller_evidence":caller_evidence,
             "known_wrappers":known,"field19_wrapper_candidates":candidates,
             "limitations":["Direct B/BL references only; indirect callers are not exhaustive.",
              "FDE ranges describe unwind coverage, not authoritative function names.",
@@ -520,6 +559,9 @@ def main():
     a.out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({"elf_sha256":SHA,"fde_count":report["fde_count"],
       "provider_count":len(report["providers"]),
+      "caller_summary":{"edges":[{"modes":x["modes"],"pc":x["pc"],"kind":x["kind"],"fde":x["fde"],"window":x.get("window",[])} for x in report["constructor_caller_evidence"]["edges"]],
+        "caller_bodies":[{"fde":x["fde"],"complete_decode":x["complete_decode"],"incoming":len(x["incoming"])} for x in report["constructor_caller_evidence"]["caller_bodies"]],
+        "getter_direct_references":[{"mode":x["mode"],"slot":x["slot"],"getter":x["getter"],"direct_callers":len(x["direct_callers"])} for x in report["constructor_caller_evidence"]["getter_direct_references"]]},
       "constructor_summary":[{"modes":x["modes"],"fde":x["fde"],"complete_decode":x["complete_decode"],"stores":x["stores"],"stop":x["stop"],"direct_callers":len(x["direct_callers"])} for x in report["constructor_evidence"]["functions"]],
       "dynamic_summary": {"relr":report["dynamic_provider_evidence"]["dynamic_relr_count"],
         "rela":report["dynamic_provider_evidence"]["dynamic_rela_count"],
