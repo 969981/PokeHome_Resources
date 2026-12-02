@@ -1,0 +1,118 @@
+{
+  "stage": "LGS61",
+  "source": {
+    "commit": "ae26e1cdd21ec3b248e082a120c3936b5337bb4d",
+    "path": "57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf",
+    "blob": "1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28",
+    "decoded_size": 8261352,
+    "baseline": "88c984ecfbb35cf406680c19af7c1799456130bb"
+  },
+  "method": "Aligned AArch64 B/BL scan of executable PT_LOAD, ADRP+ADD scan and manual word decoding; no independent Capstone or runtime verification.",
+  "filter": {
+    "entry": "0x1d21b0",
+    "direct_call_sites": [
+      "0x24e060"
+    ],
+    "count_load": "0x24e064",
+    "zero_branch": "0x24e068",
+    "comparisons": [
+      [
+        "0x24e06c",
+        3
+      ],
+      [
+        "0x24e090",
+        2
+      ],
+      [
+        "0x24e098",
+        1
+      ]
+    ],
+    "qualification": "Count-dependent control flow; business purpose unresolved."
+  },
+  "record": {
+    "stride": 132,
+    "owner_pointer_offset": 96,
+    "write_entry": "0x1d4e94",
+    "read_copy_entry": "0x1d4ec4",
+    "pointer_entry": "0x1d4f10",
+    "common_copy_target": "0x5f65e0",
+    "write_sites": [
+      "0x1d0b7c",
+      "0x1d1038",
+      "0x1d1e2c"
+    ],
+    "read_copy_sites": [
+      "0x1d09e8",
+      "0x1d0a3c",
+      "0x1d0f84",
+      "0x1d1de4"
+    ],
+    "pointer_sites": [
+      "0x1d08fc",
+      "0x1d1b34",
+      "0x1d1c34",
+      "0x1d1f34",
+      "0x1d1ff0",
+      "0x1d22d4"
+    ],
+    "candidate_fields": [
+      {
+        "offset": 4,
+        "width": 4,
+        "kind": "uint32 bitmask",
+        "evidence": "1d1dd8 X8=SP+12; 1d1de8 LDP W10,W9,[SP,#12]; 1d1df8/1d1dfc ORR; 1d1e00 STP; 1d1e2c copy back"
+      },
+      {
+        "offset": 16,
+        "width": 1,
+        "kind": "byte flag",
+        "evidence": "1d1e08 LDRB SP+28; 1d1e28 STRB; 1d1e10 X2=SP+12; 1d1e2c copy back"
+      },
+      {
+        "offset": 91,
+        "width": 1,
+        "kind": "byte flag",
+        "evidence": "1d0f7c X8=SP+12; 1d1028 STRB SP+103; 1d1030 X2=SP+12; 1d1038 copy back"
+      }
+    ],
+    "qualification": "Runtime mutation paths found; allocation/initialization and file provenance unresolved. Field offsets are candidates, not official meanings."
+  },
+  "lookup": {
+    "entry": "0x544e78",
+    "direct_call_count": 23
+  },
+  "resource_string_candidates": [
+    [
+      "bin/appli/mtt_pokedex/bin/form_data.bin",
+      "0x617dc4",
+      "0x17d484"
+    ],
+    [
+      "bin/appli/mtt_pokedex/bin/shape_data.bin",
+      "0x61ab62",
+      "0x17d3b8"
+    ],
+    [
+      "bin/appli/mtt_pokedex/bin/sugata.bin",
+      "0x61e5fb",
+      "0x17d2c0"
+    ],
+    [
+      "bin/pokemon/pokemon_list/pokemon_valid_list.bin",
+      "0x61c0e3",
+      "0x12bf8"
+    ],
+    [
+      "bin/hayabusa/appli/pokedex/res_table/pokedex_form_storage_index_table.bin",
+      "0x60f950",
+      "0x1c58a8"
+    ]
+  ],
+  "limitations": [
+    "String xrefs do not establish Record132 resource provenance.",
+    "Direct branch scan cannot cover indirect calls or exclude all embedded data.",
+    "No full field layout, provider identity, official meanings, CI/runtime validation or production schema changes."
+  ]
+}
