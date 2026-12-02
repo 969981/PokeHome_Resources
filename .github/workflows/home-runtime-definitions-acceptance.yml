@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: cc9ae87ed4f81524e10e6f76f9309195a46af724
+  TARGET_SHA: 52a5ddfa14728d0719af1d07af24f108b718f33c
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -194,6 +194,17 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Store evidence audit failed' }
             python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert d['function_ranges']==25803; assert len(d['store_role_evidence'])==4; assert all(r['status']=='document-role-match' for r in d['store_role_evidence']); assert d['approval']=='none'" $out
           }
+          Invoke-PrivateStage 'native-upgrade-getter-self-test' { python scripts/runtime/native_upgrade_getter_evidence.py --self-test }
+          Invoke-PrivateStage 'native-upgrade-getter-real-control' {
+            $elf = 'docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf'
+            $db = Join-Path $audit 'native-upgrade-fingerprints.sqlite'
+            $evidence = Join-Path $audit 'native-upgrade-store-evidence.json'
+            $out = Join-Path $audit 'native-upgrade-getter-control.json'
+            python scripts/runtime/native_upgrade_getter_evidence.py --elf $elf --database $db --evidence $evidence --output $out
+            if ($LASTEXITCODE -ne 0) { throw 'Getter evidence extraction failed' }
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==4; assert all(x['candidate'] is not None for x in d['rows']); assert all(x['candidate']['global_cell_rva']==0x9e8070 and not x['member_offset_changed'] for x in d['rows']); assert d['approval']=='none'" $out
+            if ($LASTEXITCODE -ne 0) { throw 'Getter baseline contract mismatch' }
+          }
           Invoke-PrivateStage 'native-upgrade-resume-self-test' { python scripts/runtime/native_upgrade_resume.py }
           Invoke-PrivateStage 'native-upgrade-resume-control' {
             $exact = Join-Path $audit 'native-upgrade-fingerprints.sqlite'
@@ -290,7 +301,7 @@ jobs:
           New-Item -ItemType Directory -Force $relative | Out-Null
           $audit = Join-Path $temp 'audit'
           if (Test-Path $audit) {
-            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json','native-upgrade-fingerprint-db-control.json','native-upgrade-fingerprints.zip','native-upgrade-fuzzy-control.json','native-upgrade-fuzzy.zip','native-upgrade-pipeline-control.json','native-upgrade-resume-first.json','native-upgrade-resume-second.json','native-upgrade-review.md')) {
+            foreach ($name in @('definitions.json','references.json','candidates.json','duplicate_value_candidates.json','violations.json','summary.json','runtime-address-index.csv','upgrade-reviewed_links.json','upgrade-upgrade_checklist.json','upgrade-cache_callers.json','upgrade-doc_warnings.json','upgrade-violations.json','upgrade-source_row_counts.json','upgrade-diff.json','upgrade-assistant.json','historical-41-fingerprints.json','historical-benchmark.json','native-upgrade-callgraph.json','native-upgrade-relations-control.json','native-upgrade-definition-control.json','native-upgrade-evidence-gaps.json','native-upgrade-store-evidence.json','native-upgrade-fingerprint-db-control.json','native-upgrade-fingerprints.zip','native-upgrade-fuzzy-control.json','native-upgrade-fuzzy.zip','native-upgrade-pipeline-control.json','native-upgrade-resume-first.json','native-upgrade-resume-second.json','native-upgrade-review.md','native-upgrade-getter-control.json')) {
               $file = Join-Path $audit $name
               if (Test-Path $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $relative }
             }
