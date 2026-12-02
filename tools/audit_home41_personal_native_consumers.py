@@ -202,6 +202,94 @@ def provider_identity_evidence(raw, owner, refs, dispatch):
                            "Only adjacent ADRP+ADD and direct ADR; misses relocation/indirect construction.",
                            "No semantic promotion."]}
 
+def relocation_identity_evidence(raw, segs, owner):
+    """Inventory ELF relocation and aligned pointer evidence, without assigning class identity."""
+    targets={v:k for k,v in PROVIDERS.items()}
+    shoff=struct.unpack_from("<Q",raw,40)[0]
+    entsize,count,names_index=struct.unpack_from("<HHH",raw,58)
+    if entsize<64 or not 0<names_index<count or shoff+entsize*count>len(raw):
+        raise ValueError("invalid section table")
+    sections=[struct.unpack_from("<IIQQQQIIQQ",raw,shoff+i*entsize) for i in range(count)]
+    names=sections[names_index]
+    if names[4]+names[5]>len(raw):
+        raise ValueError("invalid section names")
+    strings=raw[names[4]:names[4]+names[5]]
+    inventory=[]
+    hits=[]
+    pointers=defaultdict(list)
+    for sec in sections:
+        name=strings[sec[0]:].split(b"\x00",1)[0].decode("ascii","replace")
+        typ,off,size,entry=sec[1],sec[4],sec[5],sec[9]
+        if typ not in (4,9,19):
+            continue
+        if off+size>len(raw):
+            raise ValueError("relocation section outside file")
+        minimum={4:24,9:16,19:8}[typ]
+        step=entry or minimum
+        if step<minimum or size%step:
+            raise ValueError("invalid relocation entry size: "+name)
+        inventory.append({"name":name,"type":typ,"entries":size//step})
+        if typ==19:
+            continue # RELR bitmap inventory only; raw pointer scan covers stored addends.
+        for pos in range(off,off+size,step):
+            dest,info=struct.unpack_from("<QQ",raw,pos)
+            kind=info&0xFFFFFFFF
+            if typ==4:
+                value=struct.unpack_from("<q",raw,pos+16)[0]
+            else:
+                try:
+                    value=read_va(raw,segs,dest,"<Q")
+                except ValueError:
+                    continue
+            if value not in targets:
+                continue
+            row={"section":name,"mode":targets[value],"target":value,"location":dest,
+                 "relocation_type":kind,"symbol_index":info>>32,
+                 "relative_no_symbol":kind==1027 and info>>32==0}
+            hits.append(row)
+            if row["relative_no_symbol"]:
+                pointers[dest].append({"mode":targets[value],"target":value,"kind":"relative_relocation"})
+    for seg in segs:
+        if seg["executable"]:
+            continue
+        base,off,size=seg["vaddr"],seg["file_offset"],seg["size"]
+        for delta in range((-base)%8,size-7,8):
+            value=struct.unpack_from("<Q",raw,off+delta)[0]
+            if value in targets:
+                pointers[base+delta].append({"mode":targets[value],"target":value,"kind":"raw_aligned_qword"})
+    # Match adjacent ADRP + LDR Xn,[Xm,#imm] to a known pointer location.
+    # This establishes the address of a load, not a subsequently stored object vptr.
+    start,off,size=text_section(raw)
+    pages={v&~4095 for v in pointers}
+    indirect=[]
+    for delta in range(0,size-4,4):
+        pc=start+delta
+        op=struct.unpack_from("<I",raw,off+delta)[0]
+        if op&0x9F000000!=0x90000000:
+            continue
+        imm=signed(((op>>29)&3)|(((op>>5)&0x7FFFF)<<2),21)
+        page=(pc&~4095)+(imm<<12)
+        if page not in pages and not any(page+4096*i in pages for i in range(1,8)):
+            continue
+        nxt=struct.unpack_from("<I",raw,off+delta+4)[0]
+        if nxt&0xFFC00000!=0xF9400000 or ((nxt>>5)&31)!=(op&31):
+            continue
+        location=page+(((nxt>>10)&4095)*8)
+        if location not in pointers:
+            continue
+        f=owner(pc)
+        if not f or owner(pc+4)!=f:
+            continue
+        indirect.append({"pc":pc,"load_pc":pc+4,"pointer_location":location,
+                         "fde":f,"dest_register":nxt&31,"evidence":pointers[location]})
+    return {"relocation_sections":inventory,"exact_addend_hits":hits,
+            "pointer_locations":[{"location":k,"evidence":v} for k,v in sorted(pointers.items())],
+            "adjacent_adrp_ldr_refs":indirect,
+            "limitations":["RELR sections inventoried but bitmap not expanded.",
+                           "Only symbol-free AArch64 RELATIVE entries establish relocation-based pointer candidates.",
+                           "Raw aligned values may be coincidental; adjacent loads do not prove GOT membership or object identity.",
+                           "Non-adjacent loads and constructor stores remain untracked."]}
+
 def run(path):
     raw=path.read_bytes()
     if hashlib.sha256(raw).hexdigest()!=SHA:
@@ -255,9 +343,11 @@ def run(path):
            for name,target in KNOWN.items()}
     slot_dispatch=scan_slot_dispatch(raw,owner,refs)
     identity=provider_identity_evidence(raw,owner,refs,slot_dispatch)
+    relocation=relocation_identity_evidence(raw,segs,owner)
     return {"elf_sha256":SHA,"fde_count":len(bounds),"providers":providers,
             "slot_dispatch_scan":slot_dispatch,
             "provider_identity_evidence":identity,
+            "relocation_identity_evidence":relocation,
             "known_wrappers":known,"field19_wrapper_candidates":candidates,
             "limitations":["Direct B/BL references only; indirect callers are not exhaustive.",
              "FDE ranges describe unwind coverage, not authoritative function names.",
@@ -274,6 +364,10 @@ def main():
     a.out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({"elf_sha256":SHA,"fde_count":report["fde_count"],
       "provider_count":len(report["providers"]),
+      "relocation_summary": {"sections":report["relocation_identity_evidence"]["relocation_sections"],
+        "exact_addend_hits":len(report["relocation_identity_evidence"]["exact_addend_hits"]),
+        "pointer_locations":len(report["relocation_identity_evidence"]["pointer_locations"]),
+        "adjacent_adrp_ldr_refs":len(report["relocation_identity_evidence"]["adjacent_adrp_ldr_refs"])},
       "identity_summary": {"controls":len(report["provider_identity_evidence"]["controls"]),
         "shared_callee_support":report["provider_identity_evidence"]["shared_callee_support"],
         "ranked_b8_count":len(report["provider_identity_evidence"]["ranked_b8_candidates"]),
