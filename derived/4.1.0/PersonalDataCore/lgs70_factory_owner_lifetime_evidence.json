@@ -1,0 +1,181 @@
+{
+  "stage": "LGS70",
+  "baseline": "fa4b4e0ea47bdf2c18d63d3cc2652c91b76280e6",
+  "source": {
+    "commit": "ae26e1cdd21ec3b248e082a120c3936b5337bb4d",
+    "path": "57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf",
+    "reported_blob": "1dfe5d1f94732750a3e6a70b3baa833e4b9c9b28",
+    "decoded_size": 8261352,
+    "verification": "Pinned fetch_file base64 and PT_LOAD decode; reported SHA matches LGS69, not independently recomputed."
+  },
+  "method": "Raw little-endian ARM64 words, executable PT_LOAD B/BL scan, bounded register/dataflow and file-backed table reads. No Capstone, relocation application, runtime or CI.",
+  "upstream": {
+    "direct_edges": [
+      [
+        "0x1D878C",
+        "0x1D9D50",
+        "94000571"
+      ],
+      [
+        "0x1D87F8",
+        "0x1D9D50",
+        "94000556"
+      ],
+      [
+        "0x1D9D70",
+        "0x1D9E70",
+        "94000040"
+      ],
+      [
+        "0x1C98E0",
+        "0x1D8764",
+        "94003BA1"
+      ]
+    ],
+    "global_pointer_slot": "0x7E5278",
+    "global_words": [
+      "0x1D8770:b0003073",
+      "0x1D8774:9109e273",
+      "0x1D8778:f9400260",
+      "0x1D87DC:b0003073",
+      "0x1D87E0:9109e273"
+    ],
+    "note": "Direct branch scan only; indirect entries not counted."
+  },
+  "allocation": {
+    "outer": {
+      "request": 136,
+      "words": [
+        "0x1D9E9C:52801101",
+        "0x1D9EA0:52800102",
+        "0x1D9EB8:f9400008",
+        "0x1D9EBC:f9400908",
+        "0x1D9EC0:d63f0100",
+        "0x1D9EC8:aa0003f5",
+        "0x1D9ECC:940020bc"
+      ],
+      "constructor": "0x1E21BC"
+    },
+    "inner": {
+      "request": 104,
+      "words": [
+        "0x1E21E4:97f8b7ab",
+        "0x100F4:aa1303f7",
+        "0x1012C:52800d01",
+        "0x10134:52800102",
+        "0x10154:f94002a8",
+        "0x10158:f9400908",
+        "0x1015C:d63f0100",
+        "0x10168:aa0003f4"
+      ],
+      "base_constructor": "0x10090"
+    }
+  },
+  "initialization": {
+    "inner_backlink": [
+      "0x10184:f9003017",
+      "0x10188:a9057c1f"
+    ],
+    "outer_forward_link": "0x101D0:f9002e74",
+    "intervening_secondary_call": [
+      "0x1018C:f8048c09",
+      "0x101B0:f9400008",
+      "0x101B4:f9400908",
+      "0x101B8:d63f0100"
+    ],
+    "secondary_slot2_candidate": {
+      "address": "0x10780",
+      "words": [
+        "91002008",
+        "885ffd09",
+        "11000529",
+        "880afd09",
+        "35ffffaa",
+        "d65f03c0"
+      ],
+      "interpretation": "Atomic increment at receiver +8, consistent with reference count; not runtime proof."
+    },
+    "conclusion": "Initial construction writes inner+0x60 = outer and outer+0x58 = inner. Distinguish the two +0x58 fields. No claim of globally first store on all paths."
+  },
+  "tables": {
+    "base_outer": {
+      "got": "0x79F7B0",
+      "raw": "0x767B80",
+      "address_point": "0x767B90",
+      "slot0": "0x101FC"
+    },
+    "inner": {
+      "got": "0x79F7D8",
+      "raw": "0x767C28",
+      "primary": "0x767C38",
+      "secondary": "0x767C70",
+      "primary_slot0": "0xA3C0",
+      "secondary_slot0": "0x10778"
+    },
+    "derived_outer": {
+      "base": "0x77BA50",
+      "words": [
+        "0x1E21E8:b0002cc8",
+        "0x1E21EC:91294108",
+        "0x1E21F8:91004109",
+        "0x1E2200:f9000269",
+        "0x1E220C:a904aa69",
+        "0x1E2210:a9067e68"
+      ],
+      "address_point": "0x77BA60",
+      "raw_slots": [
+        "0x1E2AEC",
+        "0x1E2588",
+        "0x1E25D8",
+        "0x102B8",
+        "0x1E2600",
+        "0x1E2650",
+        "0x1E2688",
+        "0x1E2220",
+        "0x1E228C",
+        "0x1E2504"
+      ]
+    }
+  },
+  "contradiction": {
+    "producer": [
+      "0x1D9EF0:f9402eb3",
+      "0x1D9EF4:f9402e68",
+      "0x1D9EF8:b50000c8",
+      "0x1D9EFC:f9403260",
+      "0x1D9F00:f9400008",
+      "0x1D9F04:f9400108",
+      "0x1D9F08:d63f0100",
+      "0x1D9F0C:f9002e60",
+      "0x1D9F10:91015268"
+    ],
+    "raw_slot0_words": [
+      "0x1E2B10:f9000009",
+      "0x1E2B14:a904a00a",
+      "0x1E2B18:f9402c00",
+      "0x1E2B1C:b40000a0",
+      "0x1E2B20:f8448c08",
+      "0x1E2B24:f9400d08",
+      "0x1E2B28:d63f0100",
+      "0x1E2B2C:f9002e7f",
+      "0x1E2B38:d65f03c0"
+    ],
+    "wrapper_cleanup": [
+      "0x1D9E28:f9402c08",
+      "0x1D9E2C:91015109",
+      "0x1D9E30:885ffd2a",
+      "0x1D9E34:7100054a",
+      "0x1D9E38:880bfd2a",
+      "0x1D9E3C:35ffffab",
+      "0x1D9E40:540000a1",
+      "0x1D9E44:f900311f"
+    ],
+    "status": "Raw slot0 looks destructor/cleanup-like, contradictory to a backend producer interpretation. Need relocation and receiver lifetime/ABI analysis, not evidence of a Record132 backend. Wrapper cleanup includes reference-count-like decrement and zeroing a +0x60 field; alias unproven."
+  },
+  "limitations": [
+    "No actual Record132 receiver identity established.",
+    "Do not assign C++ class names or claim complete factory closure.",
+    "No independent decoder, runtime, CI, or applied relocation verification.",
+    "Index, format, mapping and Provider fields remain open."
+  ]
+}
