@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: false
 env:
-  TARGET_SHA: 0886a28b818a9d624e6ca772af9738cdce8cf4a8
+  TARGET_SHA: 79f51d78525ba14b79b6507373e1d78b552e03d1
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
