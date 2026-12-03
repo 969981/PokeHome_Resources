@@ -1,0 +1,95 @@
+name: HOME BFS cross-repository acceptance
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-bfs-cross-repo-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: home41-bfs-cross-repo-acceptance
+  cancel-in-progress: false
+env:
+  TARGET_SHA: 86b73350bd3a265f266653ca31b8c77c8cf6ed20
+jobs:
+  verify:
+    if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout public ELF baseline
+        uses: actions/checkout@v4
+        with:
+          path: resources
+          sparse-checkout: |
+            57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Checkout pinned private revision
+        uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: ${{ env.TARGET_SHA }}
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          path: target
+          persist-credentials: false
+          sparse-checkout: |
+            docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification
+            docs/pokemon_home_reverse/4.1.0/evidence/331
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependencies
+        run: python -m pip install jsonschema==4.23.0 pyelftools==0.32
+      - name: Private BFS acceptance
+        working-directory: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          failed=0
+          for stage in specification lifecycle identity_size ability_nature move_lifecycle sidedata_container; do
+            if python "docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/verify_${stage}.py" >"$RUNNER_TEMP/bfs-${stage}.log" 2>&1; then
+              echo "$stage PASS" | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::$stage FAIL (private diagnostics suppressed)"
+              echo "$stage FAIL" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: Independent original ELF opcode verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          if python - >"$RUNNER_TEMP/bfs-elf.log" 2>&1 <<'PY'
+          import hashlib, json, re
+          from pathlib import Path
+          from elftools.elf.elffile import ELFFile
+          root=Path("target")
+          cfg=json.loads((root/"docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/native-converter-cfg.json").read_text())
+          p=Path("resources/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf")
+          raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=="bdb558f795710a89aee1af7ed3b5de359a4ca0b4fef6dcdca62e597b9d45df7a"
+          with p.open("rb") as f:
+              e=ELFFile(f)
+              assert e["e_machine"]=="EM_AARCH64"
+              seg=[(int(s["p_vaddr"]),int(s["p_offset"]),int(s["p_filesz"])) for s in e.iter_segments() if s["p_type"]=="PT_LOAD" and s["p_flags"]&1]
+          count=0
+          for c in cfg["converters"]:
+              data=(root/c["source"]).read_text()
+              rows=re.findall(r"^([0-9a-f]{8})\s+([0-9a-f]{8})\s+",data,re.M|re.I)
+              assert len(rows)==c["instructions"]
+              for pc,op in rows:
+                  va=int(pc,16)
+                  off=next(o+va-v for v,o,n in seg if v<=va and va+4<=v+n)
+                  assert int.from_bytes(raw[off:off+4],"little")==int(op,16)
+                  count+=1
+          assert count==3852
+          PY
+          then
+            echo "original-elf-opcodes PASS (3852)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::original-elf-opcodes FAIL (private diagnostics suppressed)"
+            exit 1
+          fi
