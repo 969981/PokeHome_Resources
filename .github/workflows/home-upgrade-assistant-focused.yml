@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: false
 env:
-  TARGET_SHA: 07e33d36e1a5c1c6afa235b8080b46ebde924d7d
+  TARGET_SHA: 0886a28b818a9d624e6ca772af9738cdce8cf4a8
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -531,7 +531,7 @@ jobs:
             $out = Join-Path $audit 'native-upgrade-holder-node-fields.json'
             python scripts/runtime/native_upgrade_holder_node_fields.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --consumer (Join-Path $audit 'native-upgrade-holder-consumer-dispatch.json') --exits (Join-Path $audit 'native-upgrade-holder-state-exits.json') --output $out
             if ($LASTEXITCODE -ne 0) { throw 'Holder node field analysis failed' }
-            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==18; a=[r for r in d['rows'] if r['helper_rva']==0x13e748]; assert sum(any(e['kind']=='node-pointer' for e in r['events']) for r in a)==8; assert sum(any(e['kind']=='enum-compare' for e in r['events']) for r in a)==5; assert {r['site_rva']:next(e['adjacent_value_candidate'] for e in r['events'] if e['kind']=='pointee-store') for r in a if r['site_rva'] in (0x140190,0x1401ec,0x140238)}=={0x140190:1,0x1401ec:0,0x140238:2}; assert d['shared']['instruction_count']==9 and d['shared']['states']==[7,8,17]; assert d['approval']=='none'" $out
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); assert len(d['rows'])==18; a=[r for r in d['rows'] if r['helper_rva']==0x13e748]; assert sum(any(e['kind']=='object-data-pointer' for e in r['events']) for r in a)==8; assert sum(any(e['kind']=='enum-compare' for e in r['events']) for r in a)==5; assert {r['site_rva']:next(e['adjacent_value_candidate'] for e in r['events'] if e['kind']=='pointee-store') for r in a if r['site_rva'] in (0x140190,0x1401ec,0x140238)}=={0x140190:1,0x1401ec:0,0x140238:2}; assert d['shared']['instruction_count']==9 and d['shared']['states']==[7,8,17]; q=d['shared']['indexed_reader']; assert (q['count_offset'],q['elements_offset'],q['element_width'],q['unsigned_bound'])==(0x718,0x71c,4,True); assert all(r['object_register']!=r['chain_result_register'] for r in d['rows']); assert d['approval']=='none'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Holder node field report contract mismatch' }
           }
           if ($script:failed) { exit 1 }
