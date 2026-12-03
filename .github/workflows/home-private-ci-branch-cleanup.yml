@@ -18,13 +18,13 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: 969981/HOME-Live-Plugin-CHS
-          ref: c41de26d04081ca838f9835c060f3394061c3995
+          ref: 3a876c5bf41aea7b1d61e084aa72c9bc3094d2d4
           token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
           persist-credentials: true
           fetch-depth: 1
           sparse-checkout: |
-            scripts/runtime/archive_ci_refs_20261203.py
-            docs/devlog/ci-archive/2026-12-03-branch-cleanup.json
+            scripts/runtime/archive_ci_refs_20261203_round2.py
+            docs/devlog/ci-archive/2026-12-03-branch-cleanup-round2.json
           sparse-checkout-cone-mode: false
           path: private-cleanup
       - name: Verify private evidence and delete exact reviewed refs
@@ -35,4 +35,4 @@ jobs:
           GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-        run: python3 scripts/runtime/archive_ci_refs_20261203.py
+        run: python3 scripts/runtime/archive_ci_refs_20261203_round2.py
