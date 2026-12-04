@@ -12,7 +12,7 @@ concurrency:
 env:
   BASELINE_SHA: 86b73350bd3a265f266653ca31b8c77c8cf6ed20
   TARGET_SHA: a092441de26e17dfb89fd011461e458ed2d182b5
-  FORMAT_CORE_SHA: e87abd20947a239fd557a88e873d96748c3245b2
+  FORMAT_CORE_SHA: b486cdaf6d8a0b24d6ff8cdfd8a94992616e4c06
 jobs:
   verify:
     if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
@@ -337,5 +337,41 @@ jobs:
             echo "BinaryFormatCore semantic PASS (6 tests / 8485 personal keys / 5083 nonzero move resources / 808 growth thresholds / 4024 reference labels)" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "::error::BinaryFormatCore semantic FAIL (private diagnostics suppressed)"
+            exit 1
+          fi
+      - name: BinaryFormatCore V3.3 bitfield acceptance
+        if: ${{ !cancelled() && steps.format_checkout.outcome == 'success' && steps.game_data_core.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if (
+            export GAME_DATA_CORE_DB="$RUNNER_TEMP/game-data-core/game_data_core.sqlite"
+            export ORIGINAL_ELF="$PWD/resources/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf"
+            cd format-core/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle
+            python -m unittest -v test_binary_format_bitfields || exit 1
+            python - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          from binary_format_bitfields import ELF_SHA,REGIONS
+          raw=Path(os.environ["ORIGINAL_ELF"]).read_bytes()
+          spec=json.loads(Path("binary-format-bitfield-evidence-v3.3.json").read_text())
+          assert hashlib.sha256(raw).hexdigest()==ELF_SHA==spec["elf_sha256"]
+          words=0
+          for w in spec["windows"]:
+              a,z=int(w["start"],16),int(w["end"],16)
+              off=spec["text_file_offset"]
+              assert hashlib.sha256(raw[a+off:z+off]).hexdigest()==w["sha256"]
+              assert (z-a)//4==w["words"]
+              words+=w["words"]
+          assert words==990
+          assert sum(r["mapped"] for r in spec["physical_regions"])==791
+          assert sum(r["capacity"] for r in spec["physical_regions"])==904
+          for r in spec["physical_regions"]:
+              assert any(name==r["name"] and spans==[tuple(x) for x in r["spans"]] for name,spans,_ in REGIONS[r["tag"]])
+          PY
+          ) >"$RUNNER_TEMP/bfs-bitfields.log" 2>&1; then
+            echo "BinaryFormatCore bitfields PASS (6 tests / 730 indices / 791 mapped bits / 113 unmapped bits / 990 native words)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::BinaryFormatCore bitfields FAIL (private diagnostics suppressed)"
             exit 1
           fi
