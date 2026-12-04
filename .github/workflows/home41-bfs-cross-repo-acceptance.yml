@@ -12,7 +12,7 @@ concurrency:
 env:
   BASELINE_SHA: 86b73350bd3a265f266653ca31b8c77c8cf6ed20
   TARGET_SHA: a092441de26e17dfb89fd011461e458ed2d182b5
-  FORMAT_CORE_SHA: b8dd5b994adcd82b7a52529939ef5550f9008404
+  FORMAT_CORE_SHA: 54c0de346055cb7297f8f911859c0d65446f1dee
 jobs:
   verify:
     if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
@@ -420,5 +420,38 @@ jobs:
             echo "BinaryFormatCore stats PASS (6 tests / 2979 native words / 125 nature entries / 256 flag bytes / 128 ribbon bits / 2500 stat cases)" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "::error::BinaryFormatCore stats FAIL (private diagnostics suppressed)"
+            exit 1
+          fi
+      - name: BinaryFormatCore V3.5 special stats acceptance
+        if: ${{ !cancelled() && steps.format_checkout.outcome == 'success' && steps.game_data_core.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if (
+            export GAME_DATA_CORE_DB="$RUNNER_TEMP/game-data-core/game_data_core.sqlite"
+            export ORIGINAL_ELF="$PWD/resources/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf"
+            cd format-core/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle
+            python -m unittest -v test_binary_format_special_stats || exit 1
+            python - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          from binary_format_special_stats import check_effort_table
+          raw=Path(os.environ["ORIGINAL_ELF"]).read_bytes()
+          check_effort_table(os.environ["ORIGINAL_ELF"])
+          spec=json.loads(Path("binary-format-special-stat-evidence-v3.5.json").read_text())
+          assert hashlib.sha256(raw).hexdigest()==spec["elf_sha256"]
+          words=0
+          for w in spec["windows"]:
+              a,z=int(w["start"],16),int(w["end"],16)
+              off=spec["text_file_offset"]
+              assert hashlib.sha256(raw[a+off:z+off]).hexdigest()==w["sha256"]
+              assert (z-a)//4==w["words"]
+              words+=w["words"]
+          assert words==2894==spec["total_words"]
+          PY
+          ) >"$RUNNER_TEMP/bfs-special-stats.log" 2>&1; then
+            echo "BinaryFormatCore special stats PASS (6 tests / 2894 native words / 256 friendship values / 32 IV thresholds / 5000 synthetic stat contexts)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::BinaryFormatCore special stats FAIL (private diagnostics suppressed)"
             exit 1
           fi
