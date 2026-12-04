@@ -12,6 +12,7 @@ concurrency:
 env:
   BASELINE_SHA: 86b73350bd3a265f266653ca31b8c77c8cf6ed20
   TARGET_SHA: a092441de26e17dfb89fd011461e458ed2d182b5
+  FORMAT_CORE_SHA: f84baed2efa8f1d992ed7032edfb2861769fbf3f
 jobs:
   verify:
     if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
@@ -217,3 +218,66 @@ jobs:
           path: ${{ runner.temp }}/game-data-core/
           if-no-files-found: error
           retention-days: 14
+      - name: Checkout pinned BinaryFormatCore
+        if: ${{ !cancelled() && steps.resource_checkout.outcome == 'success' && steps.setup_python.outcome == 'success' }}
+        id: format_checkout
+        uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: ${{ env.FORMAT_CORE_SHA }}
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          path: format-core
+          persist-credentials: false
+          sparse-checkout: |
+            docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle
+      - name: BinaryFormatCore geometry and report schema acceptance
+        if: ${{ !cancelled() && steps.format_checkout.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if (
+            test "$(git -C format-core rev-parse HEAD)" = "$FORMAT_CORE_SHA" || exit 1
+            export ORIGINAL_ELF="$PWD/resources/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf"
+            cd format-core/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle
+            python -m unittest -v test_binary_format_core || exit 1
+            python - <<'PY'
+          import hashlib,json,os,struct
+          from pathlib import Path
+          from jsonschema import Draft202012Validator
+          from binary_format_core import inspect,TAG_LENGTHS,MOVE_FIELDS,chunk_crc
+          from test_binary_format_core import fixture,entry
+          spec=json.loads(Path("binary-format-core-v3.0.json").read_text())
+          raw=Path(os.environ["ORIGINAL_ELF"]).read_bytes()
+          assert hashlib.sha256(raw).hexdigest()==spec["elf"]["sha256"]
+          assert {t["id"]:t["length"] for t in spec["tags"]}==TAG_LENGTHS
+          assert {t["id"]:(t["move"],t["pp"],t["pp_ups"]) for t in spec["tags"] if t["move"] is not None}==MOVE_FIELDS
+          words=0
+          for w in spec["elf"]["windows"]:
+              a,z=int(w["start"],16),int(w["end"],16)
+              off=spec["elf"]["text_file_offset"]
+              assert hashlib.sha256(raw[a+off:z+off]).hexdigest()==w["sha256"]
+              assert (z-a)//4==w["words"]
+              words+=w["words"]
+          assert words==98
+          schema=json.loads(Path("binary_format_core.schema.json").read_text())
+          Draft202012Validator.check_schema(schema)
+          v=Draft202012Validator(schema)
+          count=0
+          for mask in range(128):
+              for fixed in (False,True):
+                  v.validate(inspect(fixture(b"".join(entry(t,bytes(TAG_LENGTHS[t])) for t in TAG_LENGTHS if mask>>(t-1)&1),fixed),"plaintext"))
+                  count+=1
+          for size in range(208,641,16):
+              body=bytes(size)
+              record=struct.pack("<HQIH",4,0,chunk_crc(body),size)+body
+              v.validate(inspect(record,"ciphertext"))
+              v.validate(inspect(record[:-1]+bytes([1]),"ciphertext"))
+              count+=2
+          assert count==312
+          PY
+          ) >"$RUNNER_TEMP/bfs-format-core.log" 2>&1; then
+            echo "BinaryFormatCore PASS (6 tests / 312 report schemas / 98 original ELF words)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::BinaryFormatCore FAIL (private diagnostics suppressed)"
+            exit 1
+          fi
