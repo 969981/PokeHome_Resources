@@ -10,7 +10,7 @@ concurrency:
   group: home41-bfs-cross-repo-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 7ff9e09adac01202b21b30597eeffe7be0d1bfcd
+  TARGET_SHA: b2f6783b1fd609dcfb00a845b40b4736e9ab2de1
 jobs:
   verify:
     if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
@@ -100,7 +100,8 @@ jobs:
         run: |
           set -euo pipefail
           if (
-            python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle/native_move_database.py resources/57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml "$RUNNER_TEMP/native-move-db"
+            python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle/native_waza_attributes.py || exit 1
+            python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle/native_move_database.py resources/57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml "$RUNNER_TEMP/native-move-db" || exit 1
             python - "$RUNNER_TEMP/native-move-db" <<'PY'
           import csv, json, sqlite3, sys, hashlib
           from pathlib import Path
@@ -109,6 +110,15 @@ jobs:
           moves=json.loads((p/"moves.json").read_text())
           baseline=json.loads(Path("target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle/native-growth-tables-v1.5.json").read_text())
           assert len(growth)==808 and len(moves)==5089
+          names=json.loads(Path("target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle/native-move-names-zh-v1.8.json").read_text(encoding="utf-8"))
+          lookup={r["move_id"]:r["name_zh"] for r in names["move_names"]}
+          assert len(lookup)==921 and len(names["type_names"])==18
+          for row in moves:
+              assert row["name_zh"]==lookup[row["move_id"]]
+              assert row["vt_12"]==row["base_pp"]
+              assert 0<=row["presence_mask"]<=255
+              assert hashlib.sha256(bytes.fromhex(row["raw_hex"])).hexdigest()==row["sha256"]
+              assert row["accuracy_special_101"]==int(row["vt_10"]==101)
           for table in baseline["tables"]:
               assert [x["experience"] for x in growth if x["growth_id"]==table["growth_id"]]==table["values"]
           expected={1:743,2:827,3:851,4:827,5:920,7:921}
@@ -144,7 +154,7 @@ jobs:
       - name: Upload validated native resource exports
         uses: actions/upload-artifact@v4
         with:
-          name: native-move-database-v1.6
+          name: native-move-database-v1.8
           path: ${{ runner.temp }}/native-move-db/
           if-no-files-found: error
           retention-days: 14
