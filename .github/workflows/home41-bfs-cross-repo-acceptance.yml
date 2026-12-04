@@ -12,7 +12,7 @@ concurrency:
 env:
   BASELINE_SHA: 86b73350bd3a265f266653ca31b8c77c8cf6ed20
   TARGET_SHA: a092441de26e17dfb89fd011461e458ed2d182b5
-  FORMAT_CORE_SHA: b6bc3d25612cce0c09993c80ace095fe49407250
+  FORMAT_CORE_SHA: e87abd20947a239fd557a88e873d96748c3245b2
 jobs:
   verify:
     if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
@@ -308,5 +308,34 @@ jobs:
             echo "BinaryFormatCore fields PASS (6 tests / 242 field projections / 605 bytes / 256 layouts)" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "::error::BinaryFormatCore fields FAIL (private diagnostics suppressed)"
+            exit 1
+          fi
+      - name: BinaryFormatCore V3.2 semantic projection acceptance
+        if: ${{ !cancelled() && steps.format_checkout.outcome == 'success' && steps.game_data_core.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if (
+            export GAME_DATA_CORE_DB="$RUNNER_TEMP/game-data-core/game_data_core.sqlite"
+            export LEGACY_DICTIONARIES="$PWD/baseline/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/dictionaries"
+            cd format-core/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle
+            python -m unittest -v test_binary_format_semantics || exit 1
+            python - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          from binary_format_semantics import labels
+          doc,maps=labels()
+          for n,s in doc["sources"].items():
+              raw=(Path(os.environ["LEGACY_DICTIONARIES"])/(n+".json")).read_bytes()
+              assert hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()==s["blob"]
+              expected={r["id"]:r for r in json.loads(raw)["entries"]}
+              assert set(expected)==set(maps[n])
+              for k,v in maps[n].items():
+                  assert v["zhHans"]==expected[k].get("zhHans")
+          PY
+          ) >"$RUNNER_TEMP/bfs-semantic-projection.log" 2>&1; then
+            echo "BinaryFormatCore semantic PASS (6 tests / 8485 personal keys / 5083 nonzero move resources / 808 growth thresholds / 4024 reference labels)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::BinaryFormatCore semantic FAIL (private diagnostics suppressed)"
             exit 1
           fi
