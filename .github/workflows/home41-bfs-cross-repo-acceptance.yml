@@ -12,7 +12,7 @@ concurrency:
 env:
   BASELINE_SHA: 86b73350bd3a265f266653ca31b8c77c8cf6ed20
   TARGET_SHA: a092441de26e17dfb89fd011461e458ed2d182b5
-  FORMAT_CORE_SHA: b486cdaf6d8a0b24d6ff8cdfd8a94992616e4c06
+  FORMAT_CORE_SHA: b8dd5b994adcd82b7a52529939ef5550f9008404
 jobs:
   verify:
     if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
@@ -373,5 +373,52 @@ jobs:
             echo "BinaryFormatCore bitfields PASS (6 tests / 730 indices / 791 mapped bits / 113 unmapped bits / 990 native words)" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "::error::BinaryFormatCore bitfields FAIL (private diagnostics suppressed)"
+            exit 1
+          fi
+      - name: BinaryFormatCore V3.4 stat and ribbon acceptance
+        if: ${{ !cancelled() && steps.format_checkout.outcome == 'success' && steps.game_data_core.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if (
+            export GAME_DATA_CORE_DB="$RUNNER_TEMP/game-data-core/game_data_core.sqlite"
+            export ORIGINAL_ELF="$PWD/resources/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf"
+            export LEGACY_SPEC="$PWD/baseline/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification"
+            cd format-core/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle
+            python -m unittest -v test_binary_format_stats || exit 1
+            python - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          from binary_format_stats import load_stat_dictionary
+          doc=load_stat_dictionary(os.environ["ORIGINAL_ELF"])
+          raw=Path(os.environ["ORIGINAL_ELF"]).read_bytes()
+          spec=json.loads(Path("binary-format-stat-evidence-v3.4.json").read_text())
+          assert hashlib.sha256(raw).hexdigest()==spec["elf_sha256"]
+          words=0
+          for w in spec["windows"]:
+              a,z=int(w["start"],16),int(w["end"],16)
+              off=spec["text_file_offset"]
+              assert hashlib.sha256(raw[a+off:z+off]).hexdigest()==w["sha256"]
+              assert (z-a)//4==w["words"]
+              words+=w["words"]
+          assert words==2979==spec["total_words"]
+          root=Path(os.environ["LEGACY_SPEC"])
+          for n,s in doc["sources"].items():
+              p=root/Path(s["path"]).relative_to("docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification")
+              b=p.read_bytes()
+              assert hashlib.sha1(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==s["blob"]
+          original=json.loads((root/"ribbon-bit-coordinates.json").read_text())
+          table=next(t for t in original["tables"] if t["format"]=="HOME Core")
+          assert [{k:v for k,v in r.items() if k not in ("name","evidence")} for r in doc["ribbons"]]==table["fields"]
+          enum=json.loads((root/"dictionaries/ribbon-index.json").read_text())
+          names={r["id"]:r["name"] for r in enum["entries"]}
+          assert all(r["name"]==names[r["ribbonIndex"]] for r in doc["ribbons"])
+          natures=json.loads((root/"enum-tables.json").read_text())["Nature"]
+          assert doc["nature_labels"]==[r for r in natures if r["value"]<25]
+          PY
+          ) >"$RUNNER_TEMP/bfs-stats.log" 2>&1; then
+            echo "BinaryFormatCore stats PASS (6 tests / 2979 native words / 125 nature entries / 256 flag bytes / 128 ribbon bits / 2500 stat cases)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::BinaryFormatCore stats FAIL (private diagnostics suppressed)"
             exit 1
           fi
