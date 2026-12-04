@@ -12,7 +12,7 @@ concurrency:
 env:
   BASELINE_SHA: 86b73350bd3a265f266653ca31b8c77c8cf6ed20
   TARGET_SHA: a092441de26e17dfb89fd011461e458ed2d182b5
-  FORMAT_CORE_SHA: 54c0de346055cb7297f8f911859c0d65446f1dee
+  FORMAT_CORE_SHA: dc74837a0956d1af66762eb60d7c37ed057efe2b
 jobs:
   verify:
     if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
@@ -453,5 +453,20 @@ jobs:
             echo "BinaryFormatCore special stats PASS (6 tests / 2894 native words / 256 friendship values / 32 IV thresholds / 5000 synthetic stat contexts)" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "::error::BinaryFormatCore special stats FAIL (private diagnostics suppressed)"
+            exit 1
+          fi
+      - name: BinaryFormatCore V3.6 isolated ARM64 stat differential
+        if: ${{ !cancelled() && steps.format_checkout.outcome == 'success' && steps.game_data_core.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install unicorn==2.1.4
+          export GAME_DATA_CORE_DB="$RUNNER_TEMP/game-data-core/game_data_core.sqlite"
+          export ORIGINAL_ELF="$PWD/resources/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf"
+          cd format-core/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle
+          if python -m unittest -v test_native_stat_differential >"$RUNNER_TEMP/bfs-native-stat-diff.log" 2>&1; then
+            echo "BinaryFormatCore native stat differential PASS (18 original leaf helpers / 55752 executions / Global growth 519 differing rows)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::BinaryFormatCore native stat differential FAIL (private diagnostics suppressed)"
             exit 1
           fi
