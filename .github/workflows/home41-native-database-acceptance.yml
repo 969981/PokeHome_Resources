@@ -1,0 +1,67 @@
+name: HOME native database acceptance
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home41-native-database-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fadd9ed4df569a822608ac1cc9fae1f88069dd07
+          path: resources
+          sparse-checkout: |
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message/Simp_Chinese/megaturtle/
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message/English/megaturtle/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: 047c5a99da5a5c3050155d8f3ce218239cca6a12
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          path: target
+          sparse-checkout: |
+            docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/PokemonNativeDatabase
+            docs/pokemon_home_reverse/4.1.0/tools
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Full native extraction and verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C resources rev-parse HEAD)" = "fadd9ed4df569a822608ac1cc9fae1f88069dd07"
+          test "$(git -C target rev-parse HEAD)" = "047c5a99da5a5c3050155d8f3ce218239cca6a12"
+          if (
+            python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/PokemonNativeDatabase/Parsers/build_database.py --pml resources/57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml --message resources/57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message --output "$RUNNER_TEMP/native-db" &&
+            python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/PokemonNativeDatabase/Tests/verify_exports.py "$RUNNER_TEMP/native-db"
+          ) >"$RUNNER_TEMP/native-db-private.log" 2>&1; then
+            echo "native database PASS (5089 moves / 8485 personal / 808 growth / 5106 source files)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::native database FAIL (private diagnostics suppressed)"
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/native-db/manifest.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          d = json.loads(p.read_text())
+          d['source_commit_verified'] = True
+          d['parser_commit'] = '047c5a99da5a5c3050155d8f3ce218239cca6a12'
+          p.write_text(json.dumps(d, indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pokemon-native-database-v1
+          path: ${{ runner.temp }}/native-db/
+          if-no-files-found: error
+          retention-days: 14
