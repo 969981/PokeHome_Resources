@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: 969981/HOME-Live-Plugin-CHS
-          ref: 047c5a99da5a5c3050155d8f3ce218239cca6a12
+          ref: 9588cb152098d41aec62b056faefb14dbc2ec219
           token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
           path: target
           sparse-checkout: |
@@ -40,12 +40,12 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C resources rev-parse HEAD)" = "fadd9ed4df569a822608ac1cc9fae1f88069dd07"
-          test "$(git -C target rev-parse HEAD)" = "047c5a99da5a5c3050155d8f3ce218239cca6a12"
+          test "$(git -C target rev-parse HEAD)" = "9588cb152098d41aec62b056faefb14dbc2ec219"
           if (
             python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/PokemonNativeDatabase/Parsers/build_database.py --pml resources/57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml --message resources/57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message --output "$RUNNER_TEMP/native-db" &&
             python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/PokemonNativeDatabase/Tests/verify_exports.py "$RUNNER_TEMP/native-db"
           ) >"$RUNNER_TEMP/native-db-private.log" 2>&1; then
-            echo "native database PASS (5089 moves / 8485 personal / 808 growth / 5106 source files)" >> "$GITHUB_STEP_SUMMARY"
+            echo "native database PASS (5089 moves / 8485 personal / 808 growth / 1829 item IDs / 1166 records / 5106 source files)" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::error::native database FAIL (private diagnostics suppressed)"
             exit 1
@@ -56,12 +56,12 @@ jobs:
           p = Path(sys.argv[1])
           d = json.loads(p.read_text())
           d['source_commit_verified'] = True
-          d['parser_commit'] = '047c5a99da5a5c3050155d8f3ce218239cca6a12'
+          d['parser_commit'] = '9588cb152098d41aec62b056faefb14dbc2ec219'
           p.write_text(json.dumps(d, indent=2)+'\n')
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: pokemon-native-database-v1
+          name: pokemon-native-database-v1.1
           path: ${{ runner.temp }}/native-db/
           if-no-files-found: error
           retention-days: 14
