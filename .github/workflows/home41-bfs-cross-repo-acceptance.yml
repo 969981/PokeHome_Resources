@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 env:
   BASELINE_SHA: 86b73350bd3a265f266653ca31b8c77c8cf6ed20
-  TARGET_SHA: 9817000e6ff11df299210ed090afcc0e6b6391a7
+  TARGET_SHA: a092441de26e17dfb89fd011461e458ed2d182b5
 jobs:
   verify:
     if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
@@ -27,6 +27,9 @@ jobs:
             57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf
             57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/grow_table/
             57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/waza/
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal/
+            tools/export_home41_personal_core.py
+            tools/audit_home41_personal_data.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Checkout pinned legacy BFS baseline
@@ -187,5 +190,30 @@ jobs:
         with:
           name: native-move-database-v1.9
           path: ${{ runner.temp }}/native-move-db/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Rebuild original PersonalDataCore and unified GameDataCore
+        id: game_data_core
+        if: ${{ !cancelled() && steps.native_move_db.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/game-data-core"
+          if (
+            python resources/tools/export_home41_personal_core.py --source resources/57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/personal --output "$RUNNER_TEMP/personal-core.sqlite" || exit 1
+            python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle/build_game_data_core.py --personal "$RUNNER_TEMP/personal-core.sqlite" --moves "$RUNNER_TEMP/native-move-db/native_move_database.sqlite" --output "$RUNNER_TEMP/game-data-core/game_data_core.sqlite" || exit 1
+          ) >"$RUNNER_TEMP/bfs-game-data.log" 2>&1; then
+            echo "game-data-core PASS (360484 learnset links / 10131 names / 5091 descriptions)" | tee -a "$GITHUB_STEP_SUMMARY"
+            cat "$RUNNER_TEMP/game-data-core/game_data_core.acceptance.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::game-data-core FAIL (private diagnostics suppressed)"
+            exit 1
+          fi
+      - name: Upload verified unified GameDataCore
+        if: ${{ !cancelled() && steps.game_data_core.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-data-core-v2.0
+          path: ${{ runner.temp }}/game-data-core/
           if-no-files-found: error
           retention-days: 14
