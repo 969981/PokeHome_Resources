@@ -12,7 +12,7 @@ concurrency:
 env:
   BASELINE_SHA: 86b73350bd3a265f266653ca31b8c77c8cf6ed20
   TARGET_SHA: a092441de26e17dfb89fd011461e458ed2d182b5
-  FORMAT_CORE_SHA: 724243618682e339c41361db905a65a22735fa1f
+  FORMAT_CORE_SHA: a6b0e2c56e97e5bc671ab7955bf3cb51a3ce5cfb
 jobs:
   verify:
     if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
@@ -483,8 +483,25 @@ jobs:
             cargo +1.85.1 build --offline --release --manifest-path rust-core/Cargo.toml || exit 1
             python verify_rust_core.py "$CARGO_TARGET_DIR/release/home-record-inspect"
           ) >"$RUNNER_TEMP/bfs-rust-core.log" 2>&1; then
-            echo "BinaryFormatCore Rust geometry PASS (3 unit tests / 2033 Python-Rust record cases)" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "BinaryFormatCore Rust geometry PASS (cargo unit tests / 2033 Python-Rust record cases)" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "::error::BinaryFormatCore Rust geometry FAIL (private diagnostics suppressed)"
+            exit 1
+          fi
+      - name: BinaryFormatCore V3.8 Rust field differential
+        if: ${{ !cancelled() && steps.format_checkout.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd format-core/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/bfs-rust-target"
+          if (
+            cargo +1.85.1 test --offline --manifest-path rust-core/Cargo.toml || exit 1
+            cargo +1.85.1 build --offline --release --manifest-path rust-core/Cargo.toml || exit 1
+            python verify_rust_fields.py "$CARGO_TARGET_DIR/release/home-field-inspect"
+          ) >"$RUNNER_TEMP/bfs-rust-fields.log" 2>&1; then
+            echo "BinaryFormatCore Rust fields PASS (242 descriptors / 605 bytes / 773 Python-Rust field cases)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::BinaryFormatCore Rust fields FAIL (private diagnostics suppressed)"
             exit 1
           fi
