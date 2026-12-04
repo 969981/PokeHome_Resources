@@ -18,14 +18,23 @@ jobs:
           path: resources
           sparse-checkout: |
             57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/
-            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message/Simp_Chinese/megaturtle/
             57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message/English/megaturtle/
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message/French/megaturtle/
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message/German/megaturtle/
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message/Italian/megaturtle/
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message/JPN/megaturtle/
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message/JPN_KANJI/megaturtle/
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message/Korean/megaturtle/
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message/LATAM/megaturtle/
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message/Simp_Chinese/megaturtle/
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message/Spanish/megaturtle/
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message/Trad_Chinese/megaturtle/
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: 969981/HOME-Live-Plugin-CHS
-          ref: 6dc58fdc1937c6858a1af01ef3f17922954f6047
+          ref: b4da7ad924238f2cc3f918b1ffa5cc1cd08adf1d
           token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
           path: target
           sparse-checkout: |
@@ -40,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C resources rev-parse HEAD)" = "fadd9ed4df569a822608ac1cc9fae1f88069dd07"
-          test "$(git -C target rev-parse HEAD)" = "6dc58fdc1937c6858a1af01ef3f17922954f6047"
+          test "$(git -C target rev-parse HEAD)" = "b4da7ad924238f2cc3f918b1ffa5cc1cd08adf1d"
           if (
             python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/PokemonNativeDatabase/Parsers/build_database.py --pml resources/57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml --message resources/57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message --output "$RUNNER_TEMP/native-db" &&
             python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/PokemonNativeDatabase/Tests/verify_exports.py "$RUNNER_TEMP/native-db"
@@ -56,12 +65,63 @@ jobs:
           p = Path(sys.argv[1])
           d = json.loads(p.read_text())
           d['source_commit_verified'] = True
-          d['parser_commit'] = '6dc58fdc1937c6858a1af01ef3f17922954f6047'
+          d['parser_commit'] = 'b4da7ad924238f2cc3f918b1ffa5cc1cd08adf1d'
           p.write_text(json.dumps(d, indent=2)+'\n')
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: pokemon-native-database-v1.3
+          name: pokemon-native-database-v1.4
           path: ${{ runner.temp }}/native-db/
           if-no-files-found: error
           retention-days: 14
+  publish:
+    needs: verify
+    if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pokemon-native-database-v1.4
+          path: release-data
+      - name: Package verified database only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          python - <<'PY'
+          import hashlib,json,zipfile
+          from pathlib import Path
+          p=Path('release-data')
+          m=json.loads((p/'manifest.json').read_text())
+          assert m['source_commit_verified'] and m['parser_commit']=='b4da7ad924238f2cc3f918b1ffa5cc1cd08adf1d'
+          assert m['counts']['multilingual_sources']==418
+          assert m['counts']['multilingual_coverage']==209
+          assert (p/'SQLite/pokemon_native.sqlite').is_file()
+          files=sorted(x for x in p.rglob('*') if x.is_file())
+          assert files and all(x.suffix in ('.csv','.json','.sqlite') for x in files)
+          with zipfile.ZipFile('dist/pokemon-native-database-v1.4.zip','w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+              for f in files: z.write(f,f.relative_to(p).as_posix())
+          q=Path('dist/pokemon-native-database-v1.4.zip')
+          with zipfile.ZipFile(q) as z: assert z.testzip() is None
+          Path('dist/SHA256SUMS.txt').write_text(hashlib.sha256(q.read_bytes()).hexdigest()+'  '+q.name+'\n')
+          Path('dist/manifest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
+          PY
+      - name: Publish versioned GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: home41-native-database-v1.4-b4da7ad92423
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite assets."
+            exit 1
+          fi
+          gh release create "$TAG" dist/pokemon-native-database-v1.4.zip dist/SHA256SUMS.txt dist/manifest.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "HOME 4.1.0 Pokémon Native Database V1.4" \
+            --notes "Verified derived database from pinned public original HOME resources. CSV, JSON, SQLite; 11 languages, 19 text families. Raw flags and special levels do not prove game/transfer legality. Parser revision b4da7ad924238f2cc3f918b1ffa5cc1cd08adf1d."
+          echo "Published $TAG" >> "$GITHUB_STEP_SUMMARY"
