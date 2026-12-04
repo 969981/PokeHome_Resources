@@ -12,7 +12,7 @@ concurrency:
 env:
   BASELINE_SHA: 86b73350bd3a265f266653ca31b8c77c8cf6ed20
   TARGET_SHA: a092441de26e17dfb89fd011461e458ed2d182b5
-  FORMAT_CORE_SHA: f84baed2efa8f1d992ed7032edfb2861769fbf3f
+  FORMAT_CORE_SHA: b6bc3d25612cce0c09993c80ace095fe49407250
 jobs:
   verify:
     if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
@@ -279,5 +279,34 @@ jobs:
             echo "BinaryFormatCore PASS (6 tests / 312 report schemas / 98 original ELF words)" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "::error::BinaryFormatCore FAIL (private diagnostics suppressed)"
+            exit 1
+          fi
+      - name: BinaryFormatCore V3.1 field projection acceptance
+        if: ${{ !cancelled() && steps.format_checkout.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if (
+            export LEGACY_LAYOUT="$PWD/baseline/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/home-layout.json"
+            cd format-core/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle
+            python -m unittest -v test_binary_format_fields || exit 1
+            python - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          from binary_format_fields import load_dictionary
+          doc,regions=load_dictionary()
+          raw=Path(os.environ["LEGACY_LAYOUT"]).read_bytes()
+          assert hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()==doc["source"]["blob"]
+          old=json.loads(raw)
+          assert regions[0]["fields"]==old["core"]["fields"]
+          for region in old["sideData"]:
+              assert regions[region["tag"]]==region
+          assert sum(len(r["fields"]) for r in regions.values())==242
+          assert sum(r["size"] for r in regions.values())==605
+          PY
+          ) >"$RUNNER_TEMP/bfs-field-projection.log" 2>&1; then
+            echo "BinaryFormatCore fields PASS (6 tests / 242 field projections / 605 bytes / 256 layouts)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::BinaryFormatCore fields FAIL (private diagnostics suppressed)"
             exit 1
           fi
