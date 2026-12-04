@@ -10,7 +10,7 @@ concurrency:
   group: home-upgrade-assistant-focused
   cancel-in-progress: false
 env:
-  TARGET_SHA: 8d607ce3b34d2f90d6a6b4d5196462e27c5cd07c
+  TARGET_SHA: 4dbe23c2269971f48d3fe751436cd0fe08e50a6e
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
@@ -627,7 +627,7 @@ jobs:
             $out = Join-Path $audit 'native-upgrade-holder-selector-consumers.json'
             python scripts/runtime/native_upgrade_holder_selector_consumers.py --elf $elf --database (Join-Path $audit 'native-upgrade-fingerprints.sqlite') --sdk (Join-Path $audit 'native-upgrade-holder-selector-sdk.json') --output $out
             if ($LASTEXITCODE -ne 0) { throw 'Holder selector consumer audit failed' }
-            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); a,b=d['rows']; assert (a['rva'],b['rva'])==(0x2241e0,0x2247c0); assert [s['index'] for s in a['stores']]==[297,316,334,350] and all(s['field_offset']==0x30 for s in a['stores']); assert [s['index'] for s in b['stores']]==[303,332,355,370,422] and all(s['field_offset']==0x24 for s in b['stores']); assert [c['rva'] for c in d['callers']]==[0x21ebe0,0x24c470,0x252cc4] and all(c['sites'] for c in d['callers']); assert d['geometry']['gap']==160 and d['approval']=='none'" $out
+            python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); a,b=d['rows']; assert (a['rva'],b['rva'])==(0x2241e0,0x2247c0); assert [s['index'] for s in a['stores']]==[297,316,334,350] and all(s['field_offset']==0x30 for s in a['stores']); assert [s['index'] for s in b['stores']]==[303,332,355,370,422] and all(s['field_offset']==0x24 for s in b['stores']); assert [c['rva'] for c in d['callers']]==[0x21ebe0,0x24c470,0x252cc4] and all(c['sites'] for c in d['callers']); assert d['geometry']['gap']==160 and d['approval']=='none'; e=d['enumeration']; assert (e['capacity'],e['zeroed_bytes'],e['uid_array_stack_offset'],e['count_output_stack_offset'],e['user_count_output_stack_offset'])==(8,128,0,128,132) and e['approval']=='requires-independent-review'" $out
             if ($LASTEXITCODE -ne 0) { throw 'Holder selector consumer report contract mismatch' }
           }
           if ($script:failed) { exit 1 }
