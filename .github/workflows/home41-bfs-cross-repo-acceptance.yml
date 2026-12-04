@@ -10,7 +10,7 @@ concurrency:
   group: home41-bfs-cross-repo-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: 86b73350bd3a265f266653ca31b8c77c8cf6ed20
+  TARGET_SHA: 7ff9e09adac01202b21b30597eeffe7be0d1bfcd
 jobs:
   verify:
     if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
@@ -23,6 +23,8 @@ jobs:
           path: resources
           sparse-checkout: |
             57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/grow_table/
+            57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/waza/
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Checkout pinned private revision
@@ -93,3 +95,56 @@ jobs:
             echo "::error::original-elf-opcodes FAIL (private diagnostics suppressed)"
             exit 1
           fi
+      - name: Native move database full original resource acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          if (
+            python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle/native_move_database.py resources/57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml "$RUNNER_TEMP/native-move-db"
+            python - "$RUNNER_TEMP/native-move-db" <<'PY'
+          import csv, json, sqlite3, sys, hashlib
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          growth=json.loads((p/"growth.json").read_text())
+          moves=json.loads((p/"moves.json").read_text())
+          baseline=json.loads(Path("target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle/native-growth-tables-v1.5.json").read_text())
+          assert len(growth)==808 and len(moves)==5089
+          for table in baseline["tables"]:
+              assert [x["experience"] for x in growth if x["growth_id"]==table["growth_id"]]==table["values"]
+          expected={1:743,2:827,3:851,4:827,5:920,7:921}
+          for tag,n in expected.items():
+              rows=[x for x in moves if x["game_tag"]==tag]
+              assert sorted(x["move_id"] for x in rows)==list(range(n))
+              by_id={x["move_id"]:x for x in rows}
+              assert by_id[0]["base_pp"]==0 and by_id[1]["base_pp"]==35
+              assert by_id[33]["base_pp"]==(30 if tag==3 else 35)
+          with sqlite3.connect(p/"native_move_database.sqlite") as db:
+              assert db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+              for name,rows in (("growth",growth),("moves",moves)):
+                  assert db.execute("SELECT count(*) FROM "+name).fetchone()[0]==len(rows)
+                  with (p/(name+".csv")).open(encoding="utf-8-sig",newline="") as f:
+                      csvrows=list(csv.DictReader(f))
+                  assert len(csvrows)==len(rows)
+                  key=("growth_id","level") if name=="growth" else ("game_tag","move_id")
+                  field="experience" if name=="growth" else "base_pp"
+                  expected_values={tuple(r[k] for k in key):r[field] for r in rows}
+                  assert len(expected_values)==len(rows)
+                  assert {tuple(int(r[k]) for k in key):int(r[field]) for r in csvrows}==expected_values
+                  assert {tuple(r[:-1]):r[-1] for r in db.execute("SELECT "+",".join(key)+","+field+" FROM "+name)}==expected_values
+          report={"growth_rows":len(growth),"move_rows":len(moves),"families":expected,"pp_present":sum(r["pp_present"] for r in moves),"pp_absent":sum(not r["pp_present"] for r in moves),"files":{x.name:hashlib.sha256(x.read_bytes()).hexdigest() for x in sorted(p.iterdir()) if x.is_file()}}
+          (p/"acceptance.json").write_text(json.dumps(report,indent=2)+"\n")
+          PY
+          ) >"$RUNNER_TEMP/bfs-move.log" 2>&1; then
+            echo "native-move-db PASS (808 growth values / 5089 move records)" | tee -a "$GITHUB_STEP_SUMMARY"
+            cat "$RUNNER_TEMP/native-move-db/acceptance.json" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::native-move-db FAIL (private diagnostics suppressed)"
+            exit 1
+          fi
+      - name: Upload validated native resource exports
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-move-database-v1.6
+          path: ${{ runner.temp }}/native-move-db/
+          if-no-files-found: error
+          retention-days: 14
