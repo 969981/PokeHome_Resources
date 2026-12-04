@@ -10,7 +10,8 @@ concurrency:
   group: home41-bfs-cross-repo-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: b2f6783b1fd609dcfb00a845b40b4736e9ab2de1
+  BASELINE_SHA: 86b73350bd3a265f266653ca31b8c77c8cf6ed20
+  TARGET_SHA: 9817000e6ff11df299210ed090afcc0e6b6391a7
 jobs:
   verify:
     if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
@@ -18,6 +19,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout public ELF baseline
+        id: resource_checkout
         uses: actions/checkout@v4
         with:
           path: resources
@@ -27,7 +29,19 @@ jobs:
             57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml/waza/
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - name: Checkout pinned private revision
+      - name: Checkout pinned legacy BFS baseline
+        uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: ${{ env.BASELINE_SHA }}
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          path: baseline
+          persist-credentials: false
+          sparse-checkout: |
+            docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification
+            docs/pokemon_home_reverse/4.1.0/evidence/331
+      - name: Checkout pinned private resource revision
+        id: target_checkout
         uses: actions/checkout@v4
         with:
           repository: 969981/HOME-Live-Plugin-CHS
@@ -39,16 +53,17 @@ jobs:
             docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification
             docs/pokemon_home_reverse/4.1.0/evidence/331
       - uses: actions/setup-python@v5
+        id: setup_python
         with:
           python-version: '3.12'
       - name: Install pinned dependencies
         run: python -m pip install jsonschema==4.23.0 pyelftools==0.32
-      - name: Private BFS acceptance
-        working-directory: target
+      - name: Legacy BFS acceptance (baseline SHA)
+        working-directory: baseline
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          test "$(git rev-parse HEAD)" = "$BASELINE_SHA"
           failed=0
           for stage in specification lifecycle identity_size ability_nature move_lifecycle sidedata_container; do
             if python "docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/verify_${stage}.py" >"$RUNNER_TEMP/bfs-${stage}.log" 2>&1; then
@@ -68,7 +83,7 @@ jobs:
           import hashlib, json, re
           from pathlib import Path
           from elftools.elf.elffile import ELFFile
-          root=Path("target")
+          root=Path("baseline")
           cfg=json.loads((root/"docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/native-converter-cfg.json").read_text())
           p=Path("resources/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf")
           raw=p.read_bytes()
@@ -95,10 +110,13 @@ jobs:
             echo "::error::original-elf-opcodes FAIL (private diagnostics suppressed)"
             exit 1
           fi
-      - name: Native move database full original resource acceptance
+      - name: Native move database full original resource acceptance (target SHA)
+        id: native_move_db
+        if: ${{ !cancelled() && steps.resource_checkout.outcome == 'success' && steps.target_checkout.outcome == 'success' && steps.setup_python.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
+          test "$(git -C target rev-parse HEAD)" = "$TARGET_SHA"
           if (
             python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle/native_waza_attributes.py || exit 1
             python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle/native_move_database.py resources/57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml "$RUNNER_TEMP/native-move-db" || exit 1
@@ -113,6 +131,18 @@ jobs:
           names=json.loads(Path("target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle/native-move-names-zh-v1.8.json").read_text(encoding="utf-8"))
           lookup={r["move_id"]:r["name_zh"] for r in names["move_names"]}
           assert len(lookup)==921 and len(names["type_names"])==18
+          root=Path("target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/lifecycle")
+          multi=json.loads((root/"native-move-names-multilingual-v1.9.json").read_text(encoding="utf-8"))
+          desc=json.loads((root/"native-move-descriptions-zh-v1.9.json").read_text(encoding="utf-8"))
+          locales={x["lang"] for x in multi["sources"]}
+          assert len(locales)==11 and len(multi["moves"])==921
+          assert all(r["move_id"]==i and set(r["names"])==locales and r["names"]["Simp_Chinese"]==lookup[i] for i,r in enumerate(multi["moves"]))
+          assert sum(len(f["rows"]) for f in desc["families"])==5091
+          assert {f["game_tag"]:len([r for r in f["rows"] if r["move_id"] is not None]) for f in desc["families"]}=={1:743,2:827,3:851,4:827,5:920,7:921}
+          assert sum(len(r.get("control_tokens",[])) for f in desc["families"] for r in f["rows"])==1094
+          for f in desc["families"]:
+              assert [r["move_id"] for r in f["rows"] if r["move_id"] is not None]==list(range(sum(r["move_id"] is not None for r in f["rows"])))
+          assert [r["label"] for f in desc["families"] for r in f["rows"] if r["move_id"] is None]==["WAZAINFO_SV_851_01","WAZAINFO_ZA_851_01"]
           for row in moves:
               assert row["name_zh"]==lookup[row["move_id"]]
               assert row["vt_12"]==row["base_pp"]
@@ -152,9 +182,10 @@ jobs:
             exit 1
           fi
       - name: Upload validated native resource exports
+        if: ${{ !cancelled() && steps.native_move_db.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
-          name: native-move-database-v1.8
+          name: native-move-database-v1.9
           path: ${{ runner.temp }}/native-move-db/
           if-no-files-found: error
           retention-days: 14
