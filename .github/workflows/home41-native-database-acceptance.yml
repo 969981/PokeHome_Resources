@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: 969981/HOME-Live-Plugin-CHS
-          ref: b4da7ad924238f2cc3f918b1ffa5cc1cd08adf1d
+          ref: 7ac7b96c7bb0732f096c14b934cc87a17ce198b3
           token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
           path: target
           sparse-checkout: |
@@ -49,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C resources rev-parse HEAD)" = "fadd9ed4df569a822608ac1cc9fae1f88069dd07"
-          test "$(git -C target rev-parse HEAD)" = "b4da7ad924238f2cc3f918b1ffa5cc1cd08adf1d"
+          test "$(git -C target rev-parse HEAD)" = "7ac7b96c7bb0732f096c14b934cc87a17ce198b3"
           if (
             python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/PokemonNativeDatabase/Parsers/build_database.py --pml resources/57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/pml --message resources/57b83ea8c0af21ef26e2519b9580b373_NCA/1/bin/message --output "$RUNNER_TEMP/native-db" &&
             python target/docs/pokemon_home_reverse/4.1.0/binary-format-atlas/specification/PokemonNativeDatabase/Tests/verify_exports.py "$RUNNER_TEMP/native-db"
@@ -65,12 +65,12 @@ jobs:
           p = Path(sys.argv[1])
           d = json.loads(p.read_text())
           d['source_commit_verified'] = True
-          d['parser_commit'] = 'b4da7ad924238f2cc3f918b1ffa5cc1cd08adf1d'
+          d['parser_commit'] = '7ac7b96c7bb0732f096c14b934cc87a17ce198b3'
           p.write_text(json.dumps(d, indent=2)+'\n')
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: pokemon-native-database-v1.4
+          name: pokemon-native-database-v1.5
           path: ${{ runner.temp }}/native-db/
           if-no-files-found: error
           retention-days: 14
@@ -84,7 +84,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: pokemon-native-database-v1.4
+          name: pokemon-native-database-v1.5
           path: release-data
       - name: Package verified database only
         shell: bash
@@ -96,15 +96,18 @@ jobs:
           from pathlib import Path
           p=Path('release-data')
           m=json.loads((p/'manifest.json').read_text())
-          assert m['source_commit_verified'] and m['parser_commit']=='b4da7ad924238f2cc3f918b1ffa5cc1cd08adf1d'
+          assert m['source_commit_verified'] and m['parser_commit']=='7ac7b96c7bb0732f096c14b934cc87a17ce198b3'
           assert m['counts']['multilingual_sources']==418
           assert m['counts']['multilingual_coverage']==209
+          assert m['counts']['personal_fields']==195277
+          assert m['counts']['personal_field_definitions']==160
+          assert m['counts']['personal_objects']==8485
           assert (p/'SQLite/pokemon_native.sqlite').is_file()
           files=sorted(x for x in p.rglob('*') if x.is_file())
           assert files and all(x.suffix in ('.csv','.json','.sqlite') for x in files)
-          with zipfile.ZipFile('dist/pokemon-native-database-v1.4.zip','w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+          with zipfile.ZipFile('dist/pokemon-native-database-v1.5.zip','w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
               for f in files: z.write(f,f.relative_to(p).as_posix())
-          q=Path('dist/pokemon-native-database-v1.4.zip')
+          q=Path('dist/pokemon-native-database-v1.5.zip')
           with zipfile.ZipFile(q) as z: assert z.testzip() is None
           Path('dist/SHA256SUMS.txt').write_text(hashlib.sha256(q.read_bytes()).hexdigest()+'  '+q.name+'\n')
           Path('dist/manifest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
@@ -113,15 +116,15 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: home41-native-database-v1.4-b4da7ad92423
+          TAG: home41-native-database-v1.5-7ac7b96c7bb0
         run: |
           set -euo pipefail
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; refusing to overwrite assets."
             exit 1
           fi
-          gh release create "$TAG" dist/pokemon-native-database-v1.4.zip dist/SHA256SUMS.txt dist/manifest.json \
+          gh release create "$TAG" dist/pokemon-native-database-v1.5.zip dist/SHA256SUMS.txt dist/manifest.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
-            --title "HOME 4.1.0 Pokémon Native Database V1.4" \
-            --notes "Verified derived database from pinned public original HOME resources. CSV, JSON, SQLite; 11 languages, 19 text families. Raw flags and special levels do not prove game/transfer legality. Parser revision b4da7ad924238f2cc3f918b1ffa5cc1cd08adf1d."
+            --title "HOME 4.1.0 Pokémon Native Database V1.5" \
+            --notes "Verified derived database from pinned public original HOME resources. CSV, JSON, SQLite; 11 languages, 19 text families, 195277 Personal field evidence rows. Raw flags and special levels do not prove game/transfer legality. Parser revision 7ac7b96c7bb0732f096c14b934cc87a17ce198b3."
           echo "Published $TAG" >> "$GITHUB_STEP_SUMMARY"
