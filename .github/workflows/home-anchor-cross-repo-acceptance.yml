@@ -1,0 +1,100 @@
+name: HOME Anchor cross-repository acceptance
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home-anchor-cross-repo-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: home-anchor-cross-repo-acceptance
+  cancel-in-progress: false
+env:
+  TARGET_SHA: f4f933bc221a57b02016992282aa8e6b7202cc05
+  TARGET_REPO: 969981/HOME-Live-Plugin-CHS
+jobs:
+  verify:
+    if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout pinned private revision
+        uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: f4f933bc221a57b02016992282aa8e6b7202cc05
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          persist-credentials: false
+          path: target
+          sparse-checkout: |
+            scripts/runtime/anchor_engines
+            HomeLive.Core/rom/4.0.0/main.elf
+            docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf
+            docs/pokemon_home_reverse/version_migration_4_0_0_to_4_1_0.csv
+            docs/pokemon_home_reverse/4.1.0/home_4_0_0_to_4_1_0_runtime_source_address_inventory.csv
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pyelftools==0.32
+      - name: Private offline acceptance
+        working-directory: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          out="$RUNNER_TEMP/home-anchor-private"
+          mkdir -p "$out/logs" "$out/results"
+          old="HomeLive.Core/rom/4.0.0/main.elf"
+          new="docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf"
+          scripts="scripts/runtime/anchor_engines"
+          run_private() {
+            local stage="$1"; shift
+            if "$@" >"$out/logs/$stage.log" 2>&1; then
+              echo "$stage PASS"
+              echo "$stage PASS" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::$stage FAIL (private diagnostics suppressed)"
+              echo "$stage FAIL" >> "$GITHUB_STEP_SUMMARY"
+              return 1
+            fi
+          }
+          run_private unit-tests python -m unittest discover -s "$scripts" -p 'test_*.py' -v
+          run_private full-comparison python "$scripts/batch_anchor.py" --old-elf "$old" --new-elf "$new" --old-sha256 f47f09b0941d25b682e3a4f41e9f8962d31941a7e8ef351621667ada22f2f72a --new-sha256 bdb558f795710a89aee1af7ed3b5de359a4ca0b4fef6dcdca62e597b9d45df7a --baseline docs/pokemon_home_reverse/version_migration_4_0_0_to_4_1_0.csv --output "$out/results"
+          run_private fde-audit python "$scripts/audit_fde_boundaries.py" "$old" "$new" --output "$out/results/fde_audit.json"
+          run_private historical-benchmark python "$scripts/benchmark_history.py" "$out/results/version_diff.sqlite" docs/pokemon_home_reverse/4.1.0/home_4_0_0_to_4_1_0_runtime_source_address_inventory.csv --output "$out/results/historical_benchmark.json"
+          run_private candidate-analysis python "$scripts/analyze_candidates.py" "$out/results/version_diff.sqlite" --output "$out/results/engine_analysis.json"
+          run_private sqlite-readback python -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert c.execute('SELECT count(*) FROM results').fetchone()[0]==150732" "$out/results/version_diff.sqlite"
+      - name: Archive results in private repository only
+        if: always() && !cancelled()
+        working-directory: target
+        env:
+          GH_TOKEN: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/home-anchor-private"
+          test -d "$out/logs"
+          log="$RUNNER_TEMP/home-anchor-private-publish.log"
+          (
+            set -euo pipefail
+            test "$(gh repo view "$TARGET_REPO" --json isPrivate --jq .isPrivate)" = true
+            cd "$out/results"
+            shopt -s nullglob
+            if [[ -f version_diff.sqlite ]]; then
+              sha256sum version_diff.sqlite > SHA256SUMS.txt
+              xz -T2 -6 -k version_diff.sqlite
+              xz -t version_diff.sqlite.xz
+              sha256sum version_diff.sqlite.xz >> SHA256SUMS.txt
+            fi
+            tar -czf private-stage-logs.tar.gz -C "$out" logs
+            tag="anchor-cross-evidence-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            gh release create "$tag" --repo "$TARGET_REPO" --draft --target "$TARGET_SHA" --title "Private anchor evidence $GITHUB_RUN_ID" --notes "Private research evidence only. No game binary, no runtime changes."
+            assets=(*.json *.csv *.xz SHA256SUMS.txt private-stage-logs.tar.gz)
+            existing=()
+            for f in "${assets[@]}"; do [[ ! -f "$f" ]] || existing+=("$f"); done
+            gh release upload "$tag" --repo "$TARGET_REPO" "${existing[@]}"
+            gh release view "$tag" --repo "$TARGET_REPO" --json isDraft,assets > "$out/release-receipt.json"
+            python -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["isDraft"]; assert d["assets"]' "$out/release-receipt.json"
+          ) >"$log" 2>&1 || { echo "::error::Private evidence archive failed; diagnostics suppressed"; exit 1; }
+          echo "Private evidence archive PASS"
