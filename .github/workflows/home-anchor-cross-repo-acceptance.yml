@@ -10,7 +10,7 @@ concurrency:
   group: home-anchor-cross-repo-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: f4f933bc221a57b02016992282aa8e6b7202cc05
+  TARGET_SHA: 45ab7cb4b5571a750bd5cdb774cb7dc4da6f7411
   TARGET_REPO: 969981/HOME-Live-Plugin-CHS
 jobs:
   verify:
@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: 969981/HOME-Live-Plugin-CHS
-          ref: f4f933bc221a57b02016992282aa8e6b7202cc05
+          ref: 45ab7cb4b5571a750bd5cdb774cb7dc4da6f7411
           token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
           persist-credentials: false
           path: target
@@ -64,6 +64,7 @@ jobs:
           run_private fde-audit python "$scripts/audit_fde_boundaries.py" "$old" "$new" --output "$out/results/fde_audit.json"
           run_private historical-benchmark python "$scripts/benchmark_history.py" "$out/results/version_diff.sqlite" docs/pokemon_home_reverse/4.1.0/home_4_0_0_to_4_1_0_runtime_source_address_inventory.csv --output "$out/results/historical_benchmark.json"
           run_private candidate-analysis python "$scripts/analyze_candidates.py" "$out/results/version_diff.sqlite" --output "$out/results/engine_analysis.json"
+          run_private conflict-review python "$scripts/review_conflicts.py" "$out/results/version_diff.sqlite" --old-elf "$old" --new-elf "$new" --output "$out/results/conflict_review.json"
           run_private sqlite-readback python -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert c.execute('SELECT count(*) FROM results').fetchone()[0]==150732" "$out/results/version_diff.sqlite"
       - name: Archive results in private repository only
         if: always() && !cancelled()
