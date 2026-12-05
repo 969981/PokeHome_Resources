@@ -1,0 +1,67 @@
+name: HOME license offsets acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home-license-offsets-acceptance.yml']
+permissions:
+  contents: read
+concurrency:
+  group: home-license-offsets-acceptance
+  cancel-in-progress: false
+env:
+  TARGET_SHA: 99ad63cef0a10fdb800aeecb0ef64f140ae6bdb0
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_UI_LANGUAGE: en-US
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout pinned target revision
+        uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: ${{ env.TARGET_SHA }}
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify pinned revision
+        working-directory: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+      - name: Build Core, App and Plugins; run all Core tests
+        working-directory: target
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $failed = $false
+          $evidence = Join-Path $env:RUNNER_TEMP 'license-offsets'
+          New-Item -ItemType Directory -Force $evidence | Out-Null
+          function Invoke-Check($name, $arguments) {
+            $log = Join-Path $evidence "$name.log"
+            & dotnet @arguments *> $log
+            $code = $LASTEXITCODE
+            $status = if ($code -eq 0) { 'PASS' } else { 'FAIL' }
+            "$name $status (exit $code)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            if ($code -ne 0) { $script:failed = $true }
+          }
+          Invoke-Check 'core-build' @('build','HomeLive.Core/HomeLive.Core.csproj','-c','Release','--nologo')
+          Invoke-Check 'app-build' @('build','HomeLive.App/HomeLive.App.csproj','-c','Release','--nologo')
+          Invoke-Check 'plugin-build' @('build','HomeLive.Plugins/HomeLive.Plugins.csproj','-c','Release','--nologo')
+          Invoke-Check 'core-test' @('test','HomeLive.Core.Tests/HomeLive.Core.Tests.csproj','-c','Release','--nologo','--logger','trx;LogFileName=core.trx','--results-directory',$evidence)
+          $trx = Join-Path $evidence 'core.trx'
+          if (Test-Path $trx) {
+            [xml]$xml = Get-Content -Raw $trx
+            $c = $xml.TestRun.ResultSummary.Counters
+            "Tests: total=$($c.total), passed=$($c.passed), failed=$($c.failed), notExecuted=$($c.notExecuted)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          } else {
+            'No test result file produced.' | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            $failed = $true
+          }
+          if ($failed) { exit 1 }
