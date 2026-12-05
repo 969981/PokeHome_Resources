@@ -10,7 +10,7 @@ concurrency:
   group: home-runtime-definitions-acceptance
   cancel-in-progress: false
 env:
-  TARGET_SHA: c253b2011023817945815ed2ddbaa7fd019440b9
+  TARGET_SHA: 94ad060bbe84b6e414529a6839f48111be602343
   DOTNET_NOLOGO: 'true'
 jobs:
   verify:
