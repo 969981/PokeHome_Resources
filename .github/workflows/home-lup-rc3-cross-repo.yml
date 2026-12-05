@@ -1,11 +1,9 @@
 name: HOME LUP RC3 cross-repository acceptance
 on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home-lup-rc3-cross-repo.yml']
   workflow_dispatch:
-    inputs:
-      target_sha:
-        description: 'Full private commit SHA containing RC3 and original anchor engines'
-        required: true
-        type: string
 permissions:
   contents: read
 concurrency:
@@ -17,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      TARGET_SHA: ${{ inputs.target_sha }}
+      TARGET_SHA: aa193126c4707df12ce040fa77fe7977ba198a03
       TARGET_REPO: 969981/HOME-Live-Plugin-CHS
     steps:
       - name: Validate commit pin
@@ -27,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: 969981/HOME-Live-Plugin-CHS
-          ref: ${{ inputs.target_sha }}
+          ref: aa193126c4707df12ce040fa77fe7977ba198a03
           token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
           persist-credentials: false
           path: target
