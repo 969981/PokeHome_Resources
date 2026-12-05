@@ -1,0 +1,90 @@
+name: HOME LUP RC3 cross-repository acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        description: 'Full private commit SHA containing RC3 and original anchor engines'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: home-lup-rc3-cross-repo
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TARGET_SHA: ${{ inputs.target_sha }}
+      TARGET_REPO: 969981/HOME-Live-Plugin-CHS
+    steps:
+      - name: Validate commit pin
+        shell: bash
+        run: '[[ "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]]'
+      - name: Checkout pinned private revision
+        uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: ${{ inputs.target_sha }}
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          persist-credentials: false
+          path: target
+          sparse-checkout: |
+            scripts/runtime/anchor_engines
+            scripts/runtime/lup_rc3
+            HomeLive.Core/rom/4.0.0/main.elf
+            docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf
+            docs/pokemon_home_reverse/4.1.0/home_4_0_0_to_4_1_0_runtime_source_address_inventory.csv
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pyelftools==0.32
+      - name: Run private RC3 historical regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/lup-private"
+          log="$RUNNER_TEMP/lup-driver.log"
+          if python target/scripts/runtime/lup_rc3/ci_run.py --target target --out "$out" --commit "$TARGET_SHA" > "$log" 2>&1; then
+            echo 'RC3 historical regression PASS (not release approval)' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '::error::RC3 private regression failed; diagnostics suppressed'
+            exit 1
+          fi
+      - name: Archive private evidence only
+        if: always() && !cancelled()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/lup-private"
+          log="$RUNNER_TEMP/lup-archive.log"
+          (
+            set -euo pipefail
+            test "$(gh repo view "$TARGET_REPO" --json isPrivate --jq .isPrivate)" = true
+            test "$(git -C target rev-parse HEAD)" = "$TARGET_SHA"
+            mkdir -p "$out/logs" "$out/results"
+            cd "$out/results"
+            if [[ -f version_diff.sqlite ]]; then
+              sha256sum version_diff.sqlite > SHA256SUMS.txt
+              xz -T2 -3 -k version_diff.sqlite
+              xz -t version_diff.sqlite.xz
+              sha256sum version_diff.sqlite.xz >> SHA256SUMS.txt
+            fi
+            if [[ -f "$RUNNER_TEMP/lup-driver.log" ]]; then cp "$RUNNER_TEMP/lup-driver.log" "$out/logs/driver.log"; fi
+            tar -czf private-stage-logs.tar.gz -C "$out" logs
+            printf '%s\n' "$TARGET_SHA" > source-commit.txt
+            tag="lup-rc3-evidence-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            gh release create "$tag" --repo "$TARGET_REPO" --draft --target "$TARGET_SHA" --title "Private LUP RC3 evidence $GITHUB_RUN_ID" --notes 'Historical regression only; no game binaries or production changes.'
+            shopt -s nullglob
+            for f in *.json *.xz SHA256SUMS.txt private-stage-logs.tar.gz source-commit.txt; do
+              [[ ! -f "$f" ]] || gh release upload "$tag" --repo "$TARGET_REPO" "$f"
+            done
+            gh release view "$tag" --repo "$TARGET_REPO" --json isDraft,assets > "$out/release-receipt.json"
+            python -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["isDraft"] and d["assets"]' "$out/release-receipt.json"
+          ) > "$log" 2>&1 || { echo '::error::Private evidence archive failed'; exit 1; }
+          echo 'Private evidence archive PASS'
