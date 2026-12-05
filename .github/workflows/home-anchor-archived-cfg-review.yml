@@ -1,0 +1,101 @@
+name: HOME Anchor archived CFG and reciprocal review
+on:
+  push:
+    branches: ['4.1.0']
+    paths: ['.github/workflows/home-anchor-archived-cfg-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: home-anchor-archived-cfg-review
+  cancel-in-progress: false
+env:
+  TARGET_REPO: 969981/HOME-Live-Plugin-CHS
+  TARGET_SHA: 4ff4484178963e4b990e2bdaf1ab30582cca9e24
+  TARGET_BRANCH: feat/runtime-anchor-engines
+jobs:
+  verify:
+    if: github.repository == '969981/PokeHome_Resources' && github.ref == 'refs/heads/4.1.0' && github.actor == '969981'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout pinned private revision
+        uses: actions/checkout@v4
+        with:
+          repository: 969981/HOME-Live-Plugin-CHS
+          ref: 4ff4484178963e4b990e2bdaf1ab30582cca9e24
+          token: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+          persist-credentials: false
+          path: target
+          sparse-checkout: |
+            scripts/runtime/anchor_engines
+            HomeLive.Core/rom/4.0.0/main.elf
+            docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pyelftools==0.32
+      - name: Verify archived database and reports
+        env:
+          GH_TOKEN: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/anchor-cfg"
+          mkdir -p "$out/logs" "$out/results" "$out/input"
+          (
+            set -euo pipefail
+            test "$(gh repo view "$TARGET_REPO" --json isPrivate --jq .isPrivate)" = true
+            cd "$out/input"
+            gh api "repos/$TARGET_REPO/releases/assets/835014385" -H 'Accept: application/octet-stream' > version_diff.sqlite.xz
+            gh api "repos/$TARGET_REPO/releases/assets/835014608" -H 'Accept: application/octet-stream' > SHA256SUMS.txt
+            gh api "repos/$TARGET_REPO/releases/assets/835013911" -H 'Accept: application/octet-stream' > historical_benchmark.json
+            gh api "repos/$TARGET_REPO/releases/assets/835013484" -H 'Accept: application/octet-stream' > conflict_review.json
+            test "$(stat -c %s version_diff.sqlite.xz)" = 123247012
+            echo 'dba28d926150f26c9abbba47786b915f16c9d65050145f72ca68c7386258607b  historical_benchmark.json' | sha256sum -c
+            sha256sum -c SHA256SUMS.txt --ignore-missing
+            xz -d -k version_diff.sqlite.xz
+            sha256sum -c SHA256SUMS.txt
+            python -c "import sqlite3; c=sqlite3.connect('file:version_diff.sqlite?mode=ro',uri=True); assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; assert c.execute('SELECT count(*) FROM results').fetchone()[0]==150732; assert c.execute('SELECT count(*) FROM candidates').fetchone()[0]==15513656"
+          ) >"$out/logs/archive-readback.log" 2>&1 || { echo "::error::Archived inputs failed verification"; exit 1; }
+          echo "Archive readback PASS"
+      - name: Targeted review offline
+        working-directory: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          out="$RUNNER_TEMP/anchor-cfg"
+          scripts="scripts/runtime/anchor_engines"
+          run_private() {
+            local stage="$1"; shift
+            if "$@" >"$out/logs/$stage.log" 2>&1; then echo "$stage PASS"; else echo "::error::$stage FAIL"; return 1; fi
+          }
+          run_private unit-tests python -m unittest discover -s "$scripts" -p 'test_*.py' -v
+          run_private cfg-review python "$scripts/cfg_reciprocal_review.py" "$out/input/version_diff.sqlite" --old-elf HomeLive.Core/rom/4.0.0/main.elf --new-elf docs/pokemon_home_reverse/4.1.0/resources/home41_images_4_1_0/57b83ea8c0af21ef26e2519b9580b373_NCA/0/main.elf --history "$out/input/historical_benchmark.json" --review "$out/input/conflict_review.json" --output "$out/results/cfg_reciprocal_review.json"
+      - name: Preserve private result and summary
+        if: always() && !cancelled()
+        env:
+          GH_TOKEN: ${{ secrets.HOME_CORE_EDITOR_PUSH_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/anchor-cfg"
+          (
+            set -euo pipefail
+            test "$(gh repo view "$TARGET_REPO" --json isPrivate --jq .isPrivate)" = true
+            cd "$out/results"
+            tar -czf private-logs.tar.gz -C "$out" logs
+            tag="anchor-cfg-evidence-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            gh release create "$tag" --repo "$TARGET_REPO" --draft --target "$TARGET_SHA" --title "Private CFG evidence $GITHUB_RUN_ID" --notes "Private research evidence, no binaries, no approved mappings."
+            gh release upload "$tag" --repo "$TARGET_REPO" private-logs.tar.gz
+            if [[ -f cfg_reciprocal_review.json ]]; then
+              gh release upload "$tag" --repo "$TARGET_REPO" cfg_reciprocal_review.json
+              python -c 'import json; d=json.load(open("cfg_reciprocal_review.json")); s={k:v for k,v in d.items() if k!="results"}; s["historical_misses"]=[{k:r[k] for k in ("old_va","expected_new_va","adaptive_wrong_unique","truth_in_original_union","truth_in_shortlist","top_tied","top_correct","top_wrong")} for r in d["results"] if r["adaptive_miss"]]; json.dump(s,open("cfg_summary.json","w"),indent=2)'
+              gh release upload "$tag" --repo "$TARGET_REPO" cfg_summary.json
+              python -c 'import os,json,base64; print(json.dumps(dict(message="ci: preserve private CFG summary",branch=os.environ["TARGET_BRANCH"],content=base64.b64encode(open("cfg_summary.json","rb").read()).decode())))' > "$out/summary-request.json"
+              gh api --method PUT "repos/$TARGET_REPO/contents/docs/devlog/ci/anchor-cfg-$GITHUB_RUN_ID-summary.json" --input "$out/summary-request.json" > "$out/summary-receipt.json"
+            fi
+          ) >"$out/publish.log" 2>&1 || { echo "::error::Private evidence archive failed"; exit 1; }
+          echo "Private evidence archive PASS"
