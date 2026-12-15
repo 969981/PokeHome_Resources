@@ -1,0 +1,50 @@
+name: Android ARM64 container smoke test
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/arm64-virtualization-probe
+    paths:
+      - .github/workflows/android-container-smoke.yml
+permissions: {}
+jobs:
+  boot:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 6
+    steps:
+      - name: Check Android kernel support
+        run: |
+          uname -m
+          sudo modprobe binder_linux devices=binder,hwbinder,vndbinder
+          lsmod | grep binder
+          grep binder /proc/filesystems || true
+          ls -l /dev/binder /dev/hwbinder /dev/vndbinder || true
+      - name: Start clean Android 15 container
+        run: |
+          docker pull redroid/redroid:15.0.0_64only-latest
+          docker image inspect --format '{{.Os}}/{{.Architecture}}' redroid/redroid:15.0.0_64only-latest
+          docker run -d --name android-smoke --privileged --network none redroid/redroid:15.0.0_64only-latest androidboot.use_memfd=1 androidboot.redroid_gpu_mode=guest
+      - name: Check Android boot and package service
+        run: |
+          for i in $(seq 1 45); do
+            if [ "$(docker exec android-smoke getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then
+              echo 'ANDROID_BOOT: SUCCESS'
+              docker exec android-smoke getprop ro.build.version.release
+              docker exec android-smoke getprop ro.product.cpu.abi
+              docker exec android-smoke pm list packages | wc -l
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' android-smoke)" != true ]; then
+              echo 'ANDROID_BOOT: CONTAINER STOPPED'
+              exit 1
+            fi
+            sleep 3
+          done
+          echo 'ANDROID_BOOT: TIMEOUT'
+          exit 1
+      - name: Diagnostics and cleanup
+        if: always()
+        run: |
+          docker ps -a
+          docker logs --tail 80 android-smoke || true
+          docker rm -f android-smoke || true
