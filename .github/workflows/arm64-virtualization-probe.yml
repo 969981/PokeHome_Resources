@@ -1,0 +1,42 @@
+name: ARM64 virtualization probe
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/arm64-virtualization-probe
+    paths:
+      - .github/workflows/arm64-virtualization-probe.yml
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: Host and device diagnostics
+        shell: bash
+        run: |
+          uname -a
+          lscpu
+          free -h
+          systemd-detect-virt || true
+          ls -l /dev/kvm /dev/binder /dev/hwbinder /dev/vndbinder /dev/binderfs 2>/dev/null || true
+          lsmod | grep -E 'binder|kvm' || true
+          modinfo binder_linux 2>/dev/null | head -n 8 || true
+          docker info --format '{{.OSType}} {{.Architecture}}' || true
+      - name: Verify KVM VM creation
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import fcntl, os
+          try:
+              fd = os.open('/dev/kvm', os.O_RDWR | os.O_CLOEXEC)
+              try:
+                  print('KVM API version:', fcntl.ioctl(fd, 0xAE00, 0))
+                  vm = fcntl.ioctl(fd, 0xAE01, 0)
+                  os.close(vm)
+                  print('KVM_CREATE_VM: SUCCESS')
+              finally:
+                  os.close(fd)
+          except OSError as e:
+              print('KVM_CREATE_VM: UNAVAILABLE:', e)
+          PY
